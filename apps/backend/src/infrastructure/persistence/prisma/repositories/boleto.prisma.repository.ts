@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { Boleto as BoletoRow } from '@prisma/client';
 import { BoletoRepositoryPort, CrearBoletoData, FiltroBoletos } from '@application/ports/repositories.port';
 import { BoletoEntity } from '@domain/entities/boleto.entity';
-import { EstadoBoleto } from '@domain/enums/estado-boleto.enum';
+import { ESTADOS_TERMINALES, EstadoBoleto } from '@domain/enums/estado-boleto.enum';
 import { PrismaService } from '../prisma.service';
 
 @Injectable()
@@ -57,15 +57,17 @@ export class BoletoPrismaRepository implements BoletoRepositoryPort {
     await this.prisma.boleto.update({ where: { id: boletoId }, data: { pdfUrl } });
   }
 
-  async actualizarEstado(boleto: BoletoEntity): Promise<void> {
-    await this.prisma.boleto.update({
-      where: { id: boleto.id },
-      data: {
-        estado: boleto.estado,
-        personasIngresadas: boleto.personasIngresadas,
-        pdfUrl: boleto.pdfUrl,
-      },
+  async cambiarEstadoAtomico(
+    boletoId: string,
+    estadoEsperado: EstadoBoleto,
+    personasIngresadasEsperadas: number,
+    nuevoEstado: EstadoBoleto,
+  ): Promise<boolean> {
+    const resultado = await this.prisma.boleto.updateMany({
+      where: { id: boletoId, estado: estadoEsperado, personasIngresadas: personasIngresadasEsperadas },
+      data: { estado: nuevoEstado },
     });
+    return resultado.count === 1;
   }
 
   async actualizarIngresoAtomico(
@@ -75,7 +77,13 @@ export class BoletoPrismaRepository implements BoletoRepositoryPort {
     nuevoEstado: EstadoBoleto,
   ): Promise<boolean> {
     const resultado = await this.prisma.boleto.updateMany({
-      where: { id: boletoId, personasIngresadas: personasIngresadasEsperadas },
+      // Filtrar tambien por estado: sin esto, un escaneo que leyo el boleto antes de que lo
+      // cancelaran aplicaba igual su CAS y lo dejaba en Utilizado, deshaciendo la cancelacion.
+      where: {
+        id: boletoId,
+        personasIngresadas: personasIngresadasEsperadas,
+        estado: { notIn: [...ESTADOS_TERMINALES] },
+      },
       data: { personasIngresadas: nuevasPersonasIngresadas, estado: nuevoEstado },
     });
     return resultado.count === 1;

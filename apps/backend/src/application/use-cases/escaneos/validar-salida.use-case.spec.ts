@@ -52,7 +52,7 @@ describe('ValidarSalidaUseCase', () => {
       findAll: jest.fn(),
       create: jest.fn(),
       asignarPdfUrl: jest.fn(),
-      actualizarEstado: jest.fn(),
+      cambiarEstadoAtomico: jest.fn(),
       actualizarIngresoAtomico: jest.fn(),
     };
     ventaRepository = {

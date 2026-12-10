@@ -1,4 +1,4 @@
-import { Inject, Injectable, NotFoundException } from '@nestjs/common';
+import { ConflictException, Inject, Injectable, NotFoundException } from '@nestjs/common';
 import {
   BITACORA_REPOSITORY,
   BitacoraRepositoryPort,
@@ -20,8 +20,19 @@ export class CancelarBoletoUseCase {
       throw new NotFoundException('Boleto no encontrado');
     }
 
+    const estadoLeido = boleto.estado;
     boleto.cancelar();
-    await this.boletoRepository.actualizarEstado(boleto);
+    // Solo se aplica si nadie (p. ej. un escaneo simultaneo) toco el boleto desde que se leyo;
+    // si no, la escritura deshacia el ingreso o se perdia en silencio.
+    const aplicado = await this.boletoRepository.cambiarEstadoAtomico(
+      boleto.id,
+      estadoLeido,
+      boleto.personasIngresadas,
+      boleto.estado,
+    );
+    if (!aplicado) {
+      throw new ConflictException('El boleto cambio mientras se procesaba; recargue e intente de nuevo');
+    }
     await this.bitacoraRepository.registrar({
       usuarioId: ejecutadoPorId,
       accion: 'BOLETO_CANCELADO',

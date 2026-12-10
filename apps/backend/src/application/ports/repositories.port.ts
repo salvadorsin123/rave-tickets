@@ -97,11 +97,23 @@ export interface BoletoRepositoryPort {
   findAll(filtro?: FiltroBoletos): Promise<BoletoEntity[]>;
   create(data: CrearBoletoData): Promise<BoletoEntity>;
   asignarPdfUrl(boletoId: string, pdfUrl: string): Promise<void>;
-  actualizarEstado(boleto: BoletoEntity): Promise<void>;
+  /**
+   * Compare-and-swap para cancelar, reembolsar o bloquear: solo cambia el estado si el
+   * boleto sigue con el `estadoEsperado` y las `personasIngresadasEsperadas` que leyo el
+   * llamador. Nunca escribe personasIngresadas, asi que no puede borrar un ingreso
+   * concurrente. Devuelve false si el boleto cambio entre la lectura y la escritura.
+   */
+  cambiarEstadoAtomico(
+    boletoId: string,
+    estadoEsperado: EstadoBoleto,
+    personasIngresadasEsperadas: number,
+    nuevoEstado: EstadoBoleto,
+  ): Promise<boolean>;
   /**
    * Compare-and-swap: solo aplica el cambio si `personasIngresadasEsperadas`
    * coincide con el valor actual en BD. Devuelve false si hubo una escritura
-   * concurrente (el llamador debe reintentar releyendo el boleto). Sirve tanto
+   * concurrente o si el boleto ya esta en un estado terminal (cancelado, reembolsado o
+   * bloqueado); el llamador debe reintentar releyendo el boleto. Sirve tanto
    * para incrementos (entrada) como decrementos (salida): el metodo solo
    * escribe el valor absoluto `nuevasPersonasIngresadas` que el llamador calculo.
    */
