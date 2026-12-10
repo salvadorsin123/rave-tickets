@@ -53,11 +53,15 @@ export async function refrescarAccessToken(refreshToken: string, ip?: string | n
  * tipico es cerrar sesion tras un rato sin actividad. Best-effort: si nada funciona, el
  * llamador igual borra las cookies.
  */
-export async function cerrarSesionEnBackend(accessToken?: string, refreshToken?: string): Promise<void> {
+export async function cerrarSesionEnBackend(
+  accessToken?: string,
+  refreshToken?: string,
+  ip?: string | null,
+): Promise<void> {
   const logout = (token: string) =>
     fetch(`${backendUrl()}/auth/logout`, {
       method: 'POST',
-      headers: { Authorization: `Bearer ${token}` },
+      headers: { Authorization: `Bearer ${token}`, ...cabecerasIpCliente(ip) },
       cache: 'no-store',
     });
 
@@ -66,7 +70,7 @@ export async function cerrarSesionEnBackend(accessToken?: string, refreshToken?:
     return;
   }
 
-  const nuevoAccessToken = await refrescarAccessToken(refreshToken);
+  const nuevoAccessToken = await refrescarAccessToken(refreshToken, ip);
   if (nuevoAccessToken) {
     await logout(nuevoAccessToken);
   }

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { cerrarSesionEnBackend } from '@/lib/backend-auth';
 import { ACCESS_COOKIE, REFRESH_COOKIE, USER_COOKIE } from '@/lib/auth-cookies';
+import { ipCliente } from '@/lib/ip-cliente';
 
 export async function POST(request: NextRequest): Promise<NextResponse> {
   // Borrar las cookies no basta: un access o refresh copiado antes seguiria sirviendo hasta
@@ -8,6 +9,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
   await cerrarSesionEnBackend(
     request.cookies.get(ACCESS_COOKIE)?.value,
     request.cookies.get(REFRESH_COOKIE)?.value,
+    ipCliente(request.headers),
   ).catch(() => undefined);
 
   const response = NextResponse.json({ ok: true });
