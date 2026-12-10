@@ -65,7 +65,7 @@ jobs:
         run: npm run build
 
   frontend:
-    name: Frontend (lint, typecheck, build)
+    name: Frontend (lint, typecheck, test, build)
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -93,6 +93,9 @@ jobs:
 
       - name: Lint
         run: npx next lint
+
+      - name: Tests unitarios
+        run: npm test
 
       - name: Build
         env:

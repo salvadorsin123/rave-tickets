@@ -4,6 +4,7 @@ import { FormEvent, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Field';
+import { rutaInternaSegura } from '@/lib/ruta-interna';
 import { esAdminOMas } from '@/types/enums';
 
 /** Valor de ?aviso= con el que se llega aqui tras cambiar la propia contrasena. */
@@ -37,7 +38,7 @@ export function LoginForm() {
 
       const destinoDefecto = esAdminOMas(body.usuario.rol) ? '/dashboard' : '/escanear';
       const redirect = searchParams.get('redirect');
-      router.push(redirect && redirect !== '/login' ? redirect : destinoDefecto);
+      router.push(redirect !== '/login' ? rutaInternaSegura(redirect, destinoDefecto) : destinoDefecto);
       router.refresh();
     } catch {
       setError('No se pudo conectar con el servidor');
