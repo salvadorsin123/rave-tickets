@@ -85,6 +85,10 @@ export interface BitacoraAuditoriaEntity {
 export interface ResultadoValidacionDto {
   resultado: ResultadoEscaneo;
   mensaje: string;
+  evento?: {
+    id: string;
+    nombre: string;
+  };
   boleto?: {
     folio: string;
     nombreComprador: string;

@@ -59,6 +59,9 @@ export const apiClient = {
   patch: <T>(path: string, data?: unknown) =>
     solicitar<T>(path, { method: 'PATCH', body: data !== undefined ? JSON.stringify(data) : undefined }),
 
+  put: <T>(path: string, data?: unknown) =>
+    solicitar<T>(path, { method: 'PUT', body: data !== undefined ? JSON.stringify(data) : undefined }),
+
   delete: <T>(path: string) => solicitar<T>(path, { method: 'DELETE' }),
 
   /** Sube un archivo (multipart/form-data). No fijar Content-Type: el navegador agrega el boundary. */

@@ -9,6 +9,8 @@ const ESTILOS: Record<ResultadoEscaneo, { bg: string; titulo: string; icono: str
   [ResultadoEscaneo.FRAUDE]: { bg: 'bg-rose-800 shadow-neon-red', titulo: 'BLOQUEADO — POSIBLE FRAUDE', icono: '🚫' },
   [ResultadoEscaneo.SALIDA_VALIDA]: { bg: 'bg-cyan-600 shadow-neon-green', titulo: 'SALIDA REGISTRADA', icono: '🚪' },
   [ResultadoEscaneo.SIN_INGRESOS]: { bg: 'bg-amber-600 shadow-neon-red', titulo: 'NADIE DENTRO', icono: '⚠️' },
+  [ResultadoEscaneo.OTRO_EVENTO]: { bg: 'bg-orange-600 shadow-neon-red', titulo: 'BOLETO DE OTRO EVENTO', icono: '⛔' },
+  [ResultadoEscaneo.EVENTO_CERRADO]: { bg: 'bg-base-700 shadow-neon-red', titulo: 'EVENTO CERRADO', icono: '🔒' },
 };
 
 export function ResultOverlay({ resultado }: { resultado: ResultadoValidacionDto }) {
@@ -18,6 +20,7 @@ export function ResultOverlay({ resultado }: { resultado: ResultadoValidacionDto
     <div className={`fixed inset-0 z-50 flex flex-col items-center justify-center gap-4 p-6 text-center text-white ${estilo.bg}`}>
       <span className="text-6xl">{estilo.icono}</span>
       <h1 className="text-2xl font-extrabold tracking-wide">{estilo.titulo}</h1>
+      {resultado.evento && <span className="text-base font-semibold opacity-90">{resultado.evento.nombre}</span>}
 
       {resultado.boleto && (
         <div className="mt-2 flex flex-col gap-1 text-lg">

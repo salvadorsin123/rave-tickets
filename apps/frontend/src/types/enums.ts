@@ -31,6 +31,8 @@ export enum ResultadoEscaneo {
   FRAUDE = 'Fraude',
   SALIDA_VALIDA = 'SalidaValida',
   SIN_INGRESOS = 'SinIngresos',
+  OTRO_EVENTO = 'OtroEvento',
+  EVENTO_CERRADO = 'EventoCerrado',
 }
 
 export enum TipoEscaneo {

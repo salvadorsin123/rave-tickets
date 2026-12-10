@@ -15,6 +15,8 @@ const RESULTADO_LABEL: Record<string, string> = {
   Fraude: 'Fraude',
   SalidaValida: 'Salida válida',
   SinIngresos: 'Sin ingresos',
+  OtroEvento: 'Otro evento',
+  EventoCerrado: 'Evento cerrado',
 };
 
 const TIPO_LABEL: Record<string, string> = {

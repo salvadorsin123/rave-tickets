@@ -9,6 +9,7 @@ import { PageSpinner, EmptyState } from '@/components/ui/Spinner';
 import { RowMenu } from '@/components/ui/RowMenu';
 import { EventoFormModal } from './EventoFormModal';
 import { DuplicarConfigModal } from './DuplicarConfigModal';
+import { EscaneadoresEventoModal } from './EscaneadoresEventoModal';
 import { EstadoEvento } from '@/types/enums';
 import { ZONA_HORARIA_MX } from '@/lib/fecha-mexico';
 import type { EventoEntity } from '@/types/models';
@@ -21,6 +22,7 @@ export function EventosView() {
   const [modalAbierto, setModalAbierto] = useState(false);
   const [eventoEditando, setEventoEditando] = useState<EventoEntity | undefined>();
   const [eventoDuplicando, setEventoDuplicando] = useState<EventoEntity | null>(null);
+  const [eventoEscaneadores, setEventoEscaneadores] = useState<EventoEntity | null>(null);
 
   function cargar() {
     setCargando(true);
@@ -112,6 +114,7 @@ export function EventosView() {
                           },
                         },
                         { label: 'Duplicar configuración', onClick: () => setEventoDuplicando(evento) },
+                        { label: 'Escaneadores', onClick: () => setEventoEscaneadores(evento) },
                         {
                           label: 'Cerrar evento',
                           danger: true,
@@ -142,6 +145,10 @@ export function EventosView() {
           eventoOrigen={eventoDuplicando}
           eventos={eventos}
         />
+      )}
+
+      {eventoEscaneadores && (
+        <EscaneadoresEventoModal open onClose={() => setEventoEscaneadores(null)} evento={eventoEscaneadores} />
       )}
     </div>
   );

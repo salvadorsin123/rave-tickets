@@ -3,15 +3,18 @@
 import { useEffect, useRef, useState } from 'react';
 import { Html5Qrcode, Html5QrcodeScannerState } from 'html5-qrcode';
 import { apiClient, ApiError } from '@/lib/api-client';
+import { Select } from '@/components/ui/Field';
 import { ResultOverlay } from './ResultOverlay';
 import { ResultadoEscaneo, TipoEscaneo } from '@/types/enums';
-import type { ResultadoValidacionDto } from '@/types/models';
+import type { EventoEntity, ResultadoValidacionDto } from '@/types/models';
 
 const ELEMENTO_ID = 'rave-qr-reader';
 const MS_VOLVER_VALIDO = 1500;
 const MS_VOLVER_NO_VALIDO = 2800;
 
 const RESULTADOS_EXITOSOS = new Set([ResultadoEscaneo.VALIDO, ResultadoEscaneo.SALIDA_VALIDA]);
+// Evento en cuya puerta se escanea; se recuerda en el dispositivo entre sesiones.
+const STORAGE_EVENTO = 'rave_evento_escaneo';
 
 interface UltimoEscaneo {
   folio: string;
@@ -23,6 +26,11 @@ export function ScannerView() {
   const bloqueadoRef = useRef(false);
   const modoRef = useRef<TipoEscaneo>(TipoEscaneo.ENTRADA);
   const [modo, setModo] = useState<TipoEscaneo>(TipoEscaneo.ENTRADA);
+  // Igual que modoRef: el callback del lector se registra una sola vez al montar, asi que
+  // necesita leer el evento seleccionado desde una ref y no desde el estado.
+  const eventoIdRef = useRef<string>('');
+  const [eventoId, setEventoId] = useState('');
+  const [eventos, setEventos] = useState<EventoEntity[] | null>(null);
   const [resultado, setResultado] = useState<ResultadoValidacionDto | null>(null);
   const [errorCamara, setErrorCamara] = useState<string | null>(null);
   const [ultimos, setUltimos] = useState<UltimoEscaneo[]>([]);
@@ -31,6 +39,35 @@ export function ScannerView() {
     modoRef.current = nuevoModo;
     setModo(nuevoModo);
   }
+
+  function cambiarEvento(id: string) {
+    eventoIdRef.current = id;
+    setEventoId(id);
+    try {
+      if (id) window.localStorage.setItem(STORAGE_EVENTO, id);
+      else window.localStorage.removeItem(STORAGE_EVENTO);
+    } catch {
+      // Sin localStorage (modo privado): solo se pierde el recordatorio del evento.
+    }
+  }
+
+  useEffect(() => {
+    apiClient
+      .get<EventoEntity[]>('escaneos/mis-eventos')
+      .then((data) => {
+        setEventos(data);
+        let guardado: string | null = null;
+        try {
+          guardado = window.localStorage.getItem(STORAGE_EVENTO);
+        } catch {
+          guardado = null;
+        }
+        const inicial = data.find((e) => e.id === guardado) ?? (data.length === 1 ? data[0] : undefined);
+        cambiarEvento(inicial?.id ?? '');
+      })
+      .catch(() => setEventos([]));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   useEffect(() => {
     const lector = new Html5Qrcode(ELEMENTO_ID);
@@ -64,6 +101,11 @@ export function ScannerView() {
     if (bloqueadoRef.current) return;
     bloqueadoRef.current = true;
 
+    if (!eventoIdRef.current) {
+      mostrarResultado({ resultado: ResultadoEscaneo.INVALIDO, mensaje: 'Selecciona el evento antes de escanear' });
+      return;
+    }
+
     let qr: { uuid: string; token: string };
     try {
       qr = JSON.parse(texto);
@@ -78,7 +120,8 @@ export function ScannerView() {
     // "X / Y personas" que se muestra en pantalla.
     const esSalida = modoRef.current === TipoEscaneo.SALIDA;
     const endpoint = esSalida ? 'escaneos/validar-salida' : 'escaneos/validar';
-    const payload = esSalida ? { ...qr, personasSalen: 1 } : { ...qr, personasIngresan: 1 };
+    const base = { uuid: qr.uuid, token: qr.token, eventoId: eventoIdRef.current };
+    const payload = esSalida ? { ...base, personasSalen: 1 } : { ...base, personasIngresan: 1 };
 
     try {
       const respuesta = await apiClient.post<ResultadoValidacionDto>(endpoint, payload);
@@ -109,6 +152,23 @@ export function ScannerView() {
   return (
     <div className="relative flex flex-col items-center gap-4 p-4">
       <h1 className="text-sm font-medium text-base-300">Escaneando…</h1>
+
+      <div className="w-full max-w-sm">
+        {eventos === null ? null : eventos.length === 0 ? (
+          <p className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-center text-sm text-amber-200">
+            No tienes eventos activos asignados. Pide a un administrador que te asigne a un evento.
+          </p>
+        ) : (
+          <Select label="Evento" value={eventoId} onChange={(e) => cambiarEvento(e.target.value)}>
+            <option value="">Selecciona el evento</option>
+            {eventos.map((evento) => (
+              <option key={evento.id} value={evento.id}>
+                {evento.nombre}
+              </option>
+            ))}
+          </Select>
+        )}
+      </div>
 
       <div className="flex w-full max-w-sm overflow-hidden rounded-full border border-base-700 bg-base-900/80 p-1">
         <button
