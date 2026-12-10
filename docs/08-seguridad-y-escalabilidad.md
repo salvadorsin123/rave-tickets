@@ -86,6 +86,9 @@ en un juguete:
   sesión, con las contraseñas reemplazadas por una sola de un solo entorno.
   `--con-datos-reales` permite omitirlo para reproducir un bug puntual, y el script lo avisa
   en pantalla.
+- **Boletos de PRO invalidados siempre** (`infra/invalidar-boletos.sql`), también con
+  `--con-datos-reales`: no se copian los PDF, que llevan el token en claro, y se rotan los
+  hashes de validación. Un token válido de producción nunca hace falta en PRE.
 - **Secretos propios**, sin ningún valor compartido con producción.
 - `clonar-pro-a-pre.sh` toca producción **solo en modo lectura** (un `pg_dump` y un `tar` del
   volumen montado `:ro`), y rechaza correr si el destino no es el proyecto `rave-pre`.

@@ -43,6 +43,7 @@ SET "passwordHash" = :'hash_password',
 
 COMMIT;
 
--- Nota deliberada: Boleto.tokenValidacionHash NO se toca. Conservarlo permite escanear en
--- PRE un PDF real emitido por produccion y probar el flujo de puerta completo sin tocar
--- PRO. El hash no permite reconstruir el token, asi que no agrega exposicion.
+-- Boleto.tokenValidacionHash y Boleto.pdfUrl se tratan en invalidar-boletos.sql, que corre
+-- SIEMPRE (tambien con --con-datos-reales). Conservar el hash de PRO NO es inocuo: el token
+-- viaja en claro en el QR de cada PDF, y con el hash intacto cualquier PDF o token de PRO que
+-- llegue a PRE se puede usar y probar ahi como boleto valido.

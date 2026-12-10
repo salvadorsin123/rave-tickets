@@ -119,12 +119,16 @@ del shell ni en ningún archivo.
 `clonar-pro-a-pre.sh` anonimiza por defecto: nombres y correos de compradores, IPs de
 escaneos, y el contenido de la bitácora de auditoría (que guarda copia de los cuerpos de las
 peticiones, y por tanto de los datos de cada comprador). Conserva los correos del staff —si
-se ofuscan no puedes iniciar sesión— y conserva los hashes de validación de los boletos, lo
-que te permite **escanear en PRE un PDF real emitido por producción** y probar el flujo de
-puerta completo.
+se ofuscan no puedes iniciar sesión—.
 
-`--con-datos-reales` omite el anonimizado. Úsalo solo para reproducir un bug que dependa de
-los datos exactos, y recuerda que PRE queda con datos personales de verdad.
+Los boletos de PRO quedan **inservibles en PRE**, en los dos modos: los PDF (prefijo
+`boletos/` del bucket) no se copian, porque llevan el token en claro en el QR y el nombre
+real del comprador, y `infra/invalidar-boletos.sql` rota todos los `tokenValidacionHash` y
+deja `pdfUrl` en `NULL`. Para probar el flujo de puerta en PRE, vende un boleto nuevo ahí.
+
+`--con-datos-reales` omite el anonimizado (pero no la invalidación de boletos). Úsalo solo
+para reproducir un bug que dependa de los datos exactos, y recuerda que PRE queda con datos
+personales de verdad.
 
 ## 5. Cómo saber en qué entorno estás
 

@@ -11,6 +11,9 @@
 # anonimizado: usalo solo para reproducir un bug que dependa de los datos exactos, y
 # recuerda que PRE queda con datos personales de verdad.
 #
+# En ambos modos, los boletos de PRO quedan inservibles en PRE: no se copian sus PDF y se
+# rotan sus hashes de validacion (ver invalidar-boletos.sql).
+#
 # Esta es tambien la forma de probar una migracion antes de que toque produccion: clona,
 # empuja a develop, y `prisma migrate deploy` corre contra datos con la forma real de PRO.
 
@@ -102,6 +105,11 @@ compose exec -T db psql -U rave -d postgres -v ON_ERROR_STOP=1 \
 echo "==> restaurando el dump"
 compose exec -T db pg_restore -U rave -d ravedb --no-owner --no-privileges < "$TEMPORAL/pro.dump"
 
+# Siempre, tambien con --con-datos-reales: un token valido de PRO nunca hace falta para
+# reproducir un bug, y conservarlo convierte a PRE en una fuente de boletos de produccion.
+echo "==> rotando los tokens de los boletos"
+compose exec -T db psql -U rave -d ravedb -v ON_ERROR_STOP=1 < "$DIR_INFRA/invalidar-boletos.sql"
+
 # --- 4. Copiar los objetos de MinIO a PRE -------------------------------------
 # Por la API S3, NO copiando el volumen. Copiar el volumen entero arrastra
 # /data/.minio.sys, que es la base de identidades de MinIO: PRE terminaria con el usuario y
@@ -109,6 +117,10 @@ compose exec -T db pg_restore -U rave -d ravedb --no-owner --no-privileges < "$T
 # "SignatureDoesNotMatch" contra su propio almacenamiento, porque su .env.pre tiene otras.
 # (Tarlo entero si sirve para respaldar y restaurar la MISMA instancia, que es lo que hace
 # respaldar.sh; entre dos instancias distintas, no.)
+#
+# El prefijo boletos/ NO se copia: cada PDF lleva el token en claro en el QR y el nombre real
+# del comprador. Solo pasan los logos y fondos de los eventos. El `mc rm` posterior borra los
+# PDF que hubieran quedado en PRE de clonados anteriores.
 echo "==> copiando los objetos del bucket por la API S3"
 COPIADOR=$(docker run -d --rm --network rave-pro_default --entrypoint sleep minio/mc 600)
 trap 'docker rm -f "$COPIADOR" >/dev/null 2>&1; rm -rf "$TEMPORAL"' EXIT INT TERM
@@ -123,7 +135,8 @@ set -e
 mc alias set origen  http://$(nombre_de "$MINIO_PRO"):9000 '$(leer_env_de "$ENV_PRO" MINIO_ROOT_USER)' '$(leer_env_de "$ENV_PRO" MINIO_ROOT_PASSWORD)' > /dev/null
 mc alias set destino http://$(nombre_de "$MINIO_PRE"):9000 '$(leer_env MINIO_ROOT_USER)' '$(leer_env MINIO_ROOT_PASSWORD)' > /dev/null
 mc mb --ignore-existing destino/boletos-pdf > /dev/null
-mc mirror --overwrite --remove origen/boletos-pdf destino/boletos-pdf
+mc mirror --overwrite --remove --exclude 'boletos/*' origen/boletos-pdf destino/boletos-pdf
+mc rm --recursive --force destino/boletos-pdf/boletos/ > /dev/null
 echo "    objetos en PRE: \$(mc ls --recursive destino/boletos-pdf | wc -l)"
 FIN
 docker rm -f "$COPIADOR" >/dev/null

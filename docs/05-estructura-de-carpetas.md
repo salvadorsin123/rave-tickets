@@ -94,6 +94,7 @@ RAVE/
 │   ├── desplegar-remoto.sh         # Wrapper que acota lo que puede hacer la llave SSH del CI
 │   ├── clonar-pro-a-pre.sh         # Snapshot de PRO -> PRE
 │   ├── anonimizar.sql              # Borra datos de compradores tras clonar
+│   ├── invalidar-boletos.sql       # Rota los tokens de los boletos clonados a PRE
 │   └── respaldar.sh                # Respaldo de PostgreSQL + MinIO por entorno
 │
 ├── .github/
