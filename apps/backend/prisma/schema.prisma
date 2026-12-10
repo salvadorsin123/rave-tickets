@@ -56,6 +56,7 @@ model Usuario {
   ventasRegistradas  Venta[]             @relation("VentaRegistradaPor")
   escaneosRealizados Escaneo[]           @relation("EscaneoPorEscaneador")
   accionesAuditoria  BitacoraAuditoria[] @relation("BitacoraUsuario")
+  eventosAsignados   EventoEscaneador[]
 
   @@index([rolId])
   @@map("Usuario")
@@ -79,9 +80,24 @@ model Evento {
   ventas          Venta[]
   configuraciones Configuracion[]
   boletos         Boleto[]
+  escaneadores    EventoEscaneador[]
 
   @@index([estado])
   @@map("Evento")
+}
+
+// Escaneadores asignados a cada evento: un escaneador solo puede validar boletos de los
+// eventos a los que un admin lo asigno (denegar por defecto).
+model EventoEscaneador {
+  eventoId  String   @db.Uuid
+  evento    Evento   @relation(fields: [eventoId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  usuarioId String   @db.Uuid
+  usuario   Usuario  @relation(fields: [usuarioId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  createdAt DateTime @default(now())
+
+  @@id([eventoId, usuarioId])
+  @@index([usuarioId])
+  @@map("EventoEscaneador")
 }
 
 model Venta {
