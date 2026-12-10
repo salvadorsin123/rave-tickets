@@ -55,7 +55,10 @@ function aUsuarioResponse(usuario: UsuarioEntity): UsuarioResponse {
 @ApiTags('usuarios')
 @ApiBearerAuth()
 @UseGuards(JwtAuthGuard, RolesGuard)
-@Roles(RolNombre.ADMIN)
+// Gestionar administradores (incluido listarlos) es exclusivo del super_admin: con ADMIN aqui,
+// cualquier admin podia crear admins de respaldo o cambiarle el email al super_admin y dejarlo
+// sin poder entrar.
+@Roles(RolNombre.SUPER_ADMIN)
 @Controller('usuarios/administradores')
 export class AdministradoresController {
   constructor(

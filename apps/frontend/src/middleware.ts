@@ -3,8 +3,8 @@ import { ACCESS_COOKIE, REFRESH_COOKIE } from '@/lib/auth-cookies';
 import { decodeAccessToken } from '@/lib/jwt';
 import { RolNombre, esAdminOMas } from '@/types/enums';
 
-const ADMIN_PATHS = ['/dashboard', '/eventos', '/ventas', '/boletos', '/escaneadores', '/administradores', '/reportes'];
-const SUPER_ADMIN_PATHS = ['/auditoria'];
+const ADMIN_PATHS = ['/dashboard', '/eventos', '/ventas', '/boletos', '/escaneadores', '/reportes'];
+const SUPER_ADMIN_PATHS = ['/auditoria', '/administradores'];
 const SCANNER_PATHS = ['/escanear', '/historial'];
 
 function rutaHomeDe(rol: RolNombre): string {

@@ -5,6 +5,9 @@ import { usePathname } from 'next/navigation';
 import clsx from 'clsx';
 import { RolNombre } from '@/types/enums';
 
+// Solo el super_admin gestiona administradores y consulta la auditoria.
+const SOLO_SUPER_ADMIN = ['/administradores', '/auditoria'];
+
 const NAV_ITEMS = [
   { href: '/dashboard', label: 'Dashboard', icon: '📊' },
   { href: '/eventos', label: 'Eventos', icon: '🎪' },
@@ -18,7 +21,7 @@ const NAV_ITEMS = [
 
 export function Sidebar({ open, onClose, rol }: { open: boolean; onClose: () => void; rol: RolNombre }) {
   const pathname = usePathname();
-  const navItems = NAV_ITEMS.filter((item) => item.href !== '/auditoria' || rol === RolNombre.SUPER_ADMIN);
+  const navItems = NAV_ITEMS.filter((item) => !SOLO_SUPER_ADMIN.includes(item.href) || rol === RolNombre.SUPER_ADMIN);
 
   return (
     <>
