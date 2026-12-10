@@ -1,3 +1,5 @@
+import { cabecerasIpCliente } from '@/lib/ip-cliente';
+
 interface LoginResponseBody {
   accessToken: string;
   refreshToken: string;
@@ -11,10 +13,11 @@ function backendUrl(): string {
 export async function loginContraBackend(
   email: string,
   password: string,
+  ip?: string | null,
 ): Promise<{ ok: true; body: LoginResponseBody } | { ok: false; status: number; mensaje: string }> {
   const response = await fetch(`${backendUrl()}/auth/login`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', ...cabecerasIpCliente(ip) },
     body: JSON.stringify({ email, password }),
     cache: 'no-store',
   });
@@ -28,10 +31,10 @@ export async function loginContraBackend(
 }
 
 /** Pide un access token nuevo al backend usando el refresh token. Devuelve null si el refresh ya no es valido. */
-export async function refrescarAccessToken(refreshToken: string): Promise<string | null> {
+export async function refrescarAccessToken(refreshToken: string, ip?: string | null): Promise<string | null> {
   const response = await fetch(`${backendUrl()}/auth/refresh`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', ...cabecerasIpCliente(ip) },
     body: JSON.stringify({ refreshToken }),
     cache: 'no-store',
   });

@@ -1,5 +1,6 @@
 import { Body, Controller, Get, HttpCode, HttpStatus, Post, Query, Req, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
+import { Throttle } from '@nestjs/throttler';
 import { Request } from 'express';
 import { IsOptional, IsUUID } from 'class-validator';
 import { ResultadoValidacionDto, ValidarEntradaDto, ValidarSalidaDto } from '@application/dtos/escaneos.dto';
@@ -27,6 +28,12 @@ class ConsultarEscaneosQueryDto {
 @ApiTags('escaneos')
 @ApiBearerAuth()
 @UseGuards(JwtAuthGuard, RolesGuard)
+// El limite es por IP, y en una venue todos los escaneadores suelen salir a internet por la
+// misma IP publica (NAT del lugar o del router movil). Con el global de 100/min, 5 o 6
+// escaneadores en hora pico (un QR cada 2-3 s cada uno, mas historial) ya recibian 429 en
+// la puerta. 600/min deja margen para ~15-20 escaneadores tras una misma IP y sigue
+// acotando el abuso: el endpoint exige sesion de escaneador o admin.
+@Throttle({ default: { limit: 600, ttl: 60000 } })
 @Controller('escaneos')
 export class EscaneosController {
   constructor(

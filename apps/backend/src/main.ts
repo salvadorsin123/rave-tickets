@@ -9,11 +9,11 @@ import { HttpExceptionFilter } from '@presentation/filters/http-exception.filter
 
 async function bootstrap(): Promise<void> {
   const app = await NestFactory.create<NestExpressApplication>(AppModule);
-  // Confia solo en el primer salto (el proxy que tiene delante: cloudflared en
-  // produccion, el frontend de Next en el stack local) para que
-  // request.ip resuelva la IP real del cliente desde X-Forwarded-For en vez
-  // de la IP interna del balanceador. 'true' confiaria en toda la cadena,
-  // lo que un cliente podria falsificar.
+  // Confia solo en el primer salto: el que tiene delante es siempre el BFF de Next (en el
+  // stack el backend no publica puertos y solo el frontend llega a el), que manda en
+  // X-Forwarded-For la IP real del cliente (CF-Connecting-IP en PRE/PRO; ver
+  // apps/frontend/src/lib/ip-cliente.ts). Asi request.ip es esa IP y no la del contenedor
+  // del frontend. 'true' confiaria en toda la cadena, lo que un cliente podria falsificar.
   app.set('trust proxy', 1);
   const configService = app.get(ConfigService);
 

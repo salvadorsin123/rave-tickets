@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { loginContraBackend } from '@/lib/backend-auth';
+import { ipCliente } from '@/lib/ip-cliente';
 import {
   ACCESS_COOKIE,
   ACCESS_TOKEN_MAX_AGE_SECONDS,
@@ -25,7 +26,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
 
   let resultado: Awaited<ReturnType<typeof loginContraBackend>>;
   try {
-    resultado = await loginContraBackend(email, password);
+    resultado = await loginContraBackend(email, password, ipCliente(request.headers));
   } catch {
     return NextResponse.json({ message: 'No se pudo conectar con el servidor' }, { status: 503 });
   }

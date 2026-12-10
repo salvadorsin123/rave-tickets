@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { refrescarAccessToken } from '@/lib/backend-auth';
+import { cabecerasIpCliente, ipCliente } from '@/lib/ip-cliente';
 import { ACCESS_COOKIE, ACCESS_TOKEN_MAX_AGE_SECONDS, cookieBaseOptions, REFRESH_COOKIE } from '@/lib/auth-cookies';
 
 function backendUrl(): string {
@@ -20,6 +21,8 @@ async function reenviar(
     headers: {
       'Content-Type': request.headers.get('content-type') ?? 'application/json',
       ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
+      // Sin esto el backend ve la IP del frontend y su rate limiting es global (V-03).
+      ...cabecerasIpCliente(ipCliente(request.headers)),
     },
     body: cuerpoSolicitud,
     cache: 'no-store',
@@ -48,7 +51,7 @@ async function manejar(request: NextRequest, segments: string[]): Promise<NextRe
   let nuevoAccessToken: string | null = null;
 
   if (respuestaBackend.status === 401 && refreshToken) {
-    nuevoAccessToken = await refrescarAccessToken(refreshToken).catch(() => null);
+    nuevoAccessToken = await refrescarAccessToken(refreshToken, ipCliente(request.headers)).catch(() => null);
     if (nuevoAccessToken) {
       try {
         respuestaBackend = await reenviar(request, segments, nuevoAccessToken, cuerpoSolicitud);
