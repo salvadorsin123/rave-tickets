@@ -82,6 +82,12 @@ jobs:
       - name: Instalar dependencias
         run: npm ci
 
+      # Falla si alguna dependencia de produccion tiene advertencias altas o criticas
+      # (V-04: Next 14 quedo sin parches). Solo frontend: el backend tiene avisos no
+      # alcanzables documentados en la auditoria.
+      - name: Auditoria de dependencias
+        run: npm audit --omit=dev --audit-level=high
+
       - name: Typecheck
         run: npx tsc --noEmit
 
