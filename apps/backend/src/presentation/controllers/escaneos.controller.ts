@@ -7,7 +7,9 @@ import { ValidarEntradaUseCase } from '@application/use-cases/escaneos/validar-e
 import { ValidarSalidaUseCase } from '@application/use-cases/escaneos/validar-salida.use-case';
 import { HistorialPersonalUseCase } from '@application/use-cases/escaneos/historial-personal.use-case';
 import { ConsultarEscaneosUseCase } from '@application/use-cases/escaneos/consultar-escaneos.use-case';
+import { ConsultarMisEventosUseCase } from '@application/use-cases/escaneos/consultar-mis-eventos.use-case';
 import { EscaneoEntity } from '@domain/entities/escaneo.entity';
+import { EventoEntity } from '@domain/entities/evento.entity';
 import { RolNombre } from '@domain/enums/rol.enum';
 import { JwtAuthGuard } from '@presentation/guards/jwt-auth.guard';
 import { RolesGuard } from '@presentation/guards/roles.guard';
@@ -32,6 +34,7 @@ export class EscaneosController {
     private readonly validarSalidaUseCase: ValidarSalidaUseCase,
     private readonly historialPersonalUseCase: HistorialPersonalUseCase,
     private readonly consultarEscaneosUseCase: ConsultarEscaneosUseCase,
+    private readonly consultarMisEventosUseCase: ConsultarMisEventosUseCase,
   ) {}
 
   /** Endpoint critico de UX: debe responder en <1s, sin pasos de confirmacion intermedios. */
@@ -46,6 +49,7 @@ export class EscaneosController {
   ): Promise<ResultadoValidacionDto> {
     return this.validarEntradaUseCase.execute(dto, {
       escaneadorId: usuario.sub,
+      rol: usuario.rol,
       ipAddress: req.ip ?? null,
       deviceInfo: req.headers['user-agent'] ?? null,
     });
@@ -63,9 +67,17 @@ export class EscaneosController {
   ): Promise<ResultadoValidacionDto> {
     return this.validarSalidaUseCase.execute(dto, {
       escaneadorId: usuario.sub,
+      rol: usuario.rol,
       ipAddress: req.ip ?? null,
       deviceInfo: req.headers['user-agent'] ?? null,
     });
+  }
+
+  /** Eventos activos en los que el usuario puede escanear (selector de la pantalla de escaneo). */
+  @Roles(RolNombre.ESCANEADOR, RolNombre.ADMIN)
+  @Get('mis-eventos')
+  async misEventos(@CurrentUser() usuario: TokenPayload): Promise<EventoEntity[]> {
+    return this.consultarMisEventosUseCase.execute(usuario.sub, usuario.rol);
   }
 
   @Roles(RolNombre.ESCANEADOR, RolNombre.ADMIN)

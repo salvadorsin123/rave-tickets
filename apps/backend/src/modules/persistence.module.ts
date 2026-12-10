@@ -4,6 +4,7 @@ import {
   BOLETO_REPOSITORY,
   CONFIGURACION_REPOSITORY,
   ESCANEO_REPOSITORY,
+  EVENTO_ESCANEADOR_REPOSITORY,
   EVENTO_REPOSITORY,
   USUARIO_REPOSITORY,
   VENTA_REPOSITORY,
@@ -12,6 +13,7 @@ import { DASHBOARD_QUERY } from '@application/ports/dashboard.port';
 import { PrismaService } from '@infrastructure/persistence/prisma/prisma.service';
 import { UsuarioPrismaRepository } from '@infrastructure/persistence/prisma/repositories/usuario.prisma.repository';
 import { EventoPrismaRepository } from '@infrastructure/persistence/prisma/repositories/evento.prisma.repository';
+import { EventoEscaneadorPrismaRepository } from '@infrastructure/persistence/prisma/repositories/evento-escaneador.prisma.repository';
 import { VentaPrismaRepository } from '@infrastructure/persistence/prisma/repositories/venta.prisma.repository';
 import { BoletoPrismaRepository } from '@infrastructure/persistence/prisma/repositories/boleto.prisma.repository';
 import { EscaneoPrismaRepository } from '@infrastructure/persistence/prisma/repositories/escaneo.prisma.repository';
@@ -26,6 +28,7 @@ import { DashboardPrismaRepository } from '@infrastructure/persistence/prisma/re
     PrismaService,
     { provide: USUARIO_REPOSITORY, useClass: UsuarioPrismaRepository },
     { provide: EVENTO_REPOSITORY, useClass: EventoPrismaRepository },
+    { provide: EVENTO_ESCANEADOR_REPOSITORY, useClass: EventoEscaneadorPrismaRepository },
     { provide: VENTA_REPOSITORY, useClass: VentaPrismaRepository },
     { provide: BOLETO_REPOSITORY, useClass: BoletoPrismaRepository },
     { provide: ESCANEO_REPOSITORY, useClass: EscaneoPrismaRepository },
@@ -37,6 +40,7 @@ import { DashboardPrismaRepository } from '@infrastructure/persistence/prisma/re
     PrismaService,
     USUARIO_REPOSITORY,
     EVENTO_REPOSITORY,
+    EVENTO_ESCANEADOR_REPOSITORY,
     VENTA_REPOSITORY,
     BOLETO_REPOSITORY,
     ESCANEO_REPOSITORY,

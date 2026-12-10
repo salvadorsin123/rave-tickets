@@ -1,5 +1,5 @@
 import { Type } from 'class-transformer';
-import { IsDate, IsNumber, IsOptional, IsString, IsUUID, Min, MinLength } from 'class-validator';
+import { IsArray, IsDate, IsNumber, IsOptional, IsString, IsUUID, Min, MinLength } from 'class-validator';
 
 export class CrearEventoDto {
   @IsString()
@@ -68,4 +68,11 @@ export class EditarEventoDto {
 export class DuplicarConfiguracionDto {
   @IsUUID()
   eventoDestinoId!: string;
+}
+
+export class AsignarEscaneadoresDto {
+  /** Lista completa de escaneadores del evento: reemplaza la asignacion anterior. */
+  @IsArray()
+  @IsUUID(undefined, { each: true })
+  escaneadorIds!: string[];
 }

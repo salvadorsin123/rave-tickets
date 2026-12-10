@@ -1,6 +1,9 @@
-import { ConflictException } from '@nestjs/common';
+import { ConflictException, ForbiddenException } from '@nestjs/common';
 import { ValidarSalidaUseCase } from './validar-salida.use-case';
 import { BoletoEntity } from '@domain/entities/boleto.entity';
+import { EventoEntity } from '@domain/entities/evento.entity';
+import { EstadoEvento } from '@domain/enums/estado-evento.enum';
+import { RolNombre } from '@domain/enums/rol.enum';
 import { VentaEntity } from '@domain/entities/venta.entity';
 import { EstadoBoleto } from '@domain/enums/estado-boleto.enum';
 import { ResultadoEscaneo } from '@domain/enums/resultado-escaneo.enum';
@@ -9,6 +12,8 @@ import {
   BoletoRepositoryPort,
   BitacoraRepositoryPort,
   EscaneoRepositoryPort,
+  EventoEscaneadorRepositoryPort,
+  EventoRepositoryPort,
   VentaRepositoryPort,
 } from '@application/ports/repositories.port';
 
@@ -36,13 +41,39 @@ function crearBoleto(overrides: BoletoOverrides = {}): BoletoEntity {
   );
 }
 
-const CONTEXTO = { escaneadorId: 'escaneador-1', ipAddress: '127.0.0.1', deviceInfo: 'jest' };
+const EVENTO_ID = 'evento-1';
+
+function crearEvento(estado: EstadoEvento = EstadoEvento.ACTIVO, id: string = EVENTO_ID): EventoEntity {
+  return new EventoEntity(
+    id,
+    'Evento de prueba',
+    null,
+    new Date('2026-01-15T22:00:00Z'),
+    null,
+    null,
+    null,
+    estado,
+    500,
+    'admin-1',
+    new Date('2026-01-01T00:00:00Z'),
+    new Date('2026-01-01T00:00:00Z'),
+  );
+}
+
+const CONTEXTO = {
+  escaneadorId: 'escaneador-1',
+  rol: RolNombre.ESCANEADOR,
+  ipAddress: '127.0.0.1',
+  deviceInfo: 'jest',
+};
 
 describe('ValidarSalidaUseCase', () => {
   let boletoRepository: jest.Mocked<BoletoRepositoryPort>;
   let ventaRepository: jest.Mocked<VentaRepositoryPort>;
   let escaneoRepository: jest.Mocked<EscaneoRepositoryPort>;
   let bitacoraRepository: jest.Mocked<BitacoraRepositoryPort>;
+  let eventoRepository: jest.Mocked<EventoRepositoryPort>;
+  let eventoEscaneadorRepository: jest.Mocked<EventoEscaneadorRepositoryPort>;
   let useCase: ValidarSalidaUseCase;
 
   beforeEach(() => {
@@ -69,19 +100,36 @@ describe('ValidarSalidaUseCase', () => {
       topEscaneadores: jest.fn(),
     };
     bitacoraRepository = { registrar: jest.fn(), findAll: jest.fn() };
+    eventoRepository = {
+      findById: jest.fn().mockResolvedValue(crearEvento()),
+      findAll: jest.fn(),
+      create: jest.fn(),
+      update: jest.fn(),
+    };
+    eventoEscaneadorRepository = {
+      findEscaneadorIds: jest.fn(),
+      findEventoIds: jest.fn(),
+      estaAsignado: jest.fn().mockResolvedValue(true),
+      reemplazar: jest.fn(),
+    };
 
     useCase = new ValidarSalidaUseCase(
       boletoRepository,
       ventaRepository,
       escaneoRepository,
       bitacoraRepository,
+      eventoRepository,
+      eventoEscaneadorRepository,
     );
   });
 
   it('responde QR NO VALIDO cuando el boleto no existe', async () => {
     boletoRepository.findById.mockResolvedValue(null);
 
-    const resultado = await useCase.execute({ uuid: 'no-existe', token: TOKEN_PLANO }, CONTEXTO);
+    const resultado = await useCase.execute(
+      { eventoId: EVENTO_ID, uuid: 'no-existe', token: TOKEN_PLANO },
+      CONTEXTO,
+    );
 
     expect(resultado.resultado).toBe(ResultadoEscaneo.INVALIDO);
     expect(escaneoRepository.create).not.toHaveBeenCalled();
@@ -90,7 +138,10 @@ describe('ValidarSalidaUseCase', () => {
   it('responde FRAUDE cuando el boleto esta en un estado terminal', async () => {
     boletoRepository.findById.mockResolvedValue(crearBoleto({ estado: EstadoBoleto.CANCELADO }));
 
-    const resultado = await useCase.execute({ uuid: 'boleto-1', token: TOKEN_PLANO }, CONTEXTO);
+    const resultado = await useCase.execute(
+      { eventoId: EVENTO_ID, uuid: 'boleto-1', token: TOKEN_PLANO },
+      CONTEXTO,
+    );
 
     expect(resultado.resultado).toBe(ResultadoEscaneo.FRAUDE);
   });
@@ -100,7 +151,10 @@ describe('ValidarSalidaUseCase', () => {
       crearBoleto({ personasIngresadas: 0, estado: EstadoBoleto.PENDIENTE }),
     );
 
-    const resultado = await useCase.execute({ uuid: 'boleto-1', token: TOKEN_PLANO }, CONTEXTO);
+    const resultado = await useCase.execute(
+      { eventoId: EVENTO_ID, uuid: 'boleto-1', token: TOKEN_PLANO },
+      CONTEXTO,
+    );
 
     expect(resultado.resultado).toBe(ResultadoEscaneo.SIN_INGRESOS);
   });
@@ -114,7 +168,7 @@ describe('ValidarSalidaUseCase', () => {
     );
 
     const resultado = await useCase.execute(
-      { uuid: 'boleto-1', token: TOKEN_PLANO, personasSalen: 1 },
+      { eventoId: EVENTO_ID, uuid: 'boleto-1', token: TOKEN_PLANO, personasSalen: 1 },
       CONTEXTO,
     );
 
@@ -141,7 +195,7 @@ describe('ValidarSalidaUseCase', () => {
     );
 
     const resultado = await useCase.execute(
-      { uuid: 'boleto-1', token: TOKEN_PLANO, personasSalen: 1 },
+      { eventoId: EVENTO_ID, uuid: 'boleto-1', token: TOKEN_PLANO, personasSalen: 1 },
       CONTEXTO,
     );
 
@@ -154,8 +208,97 @@ describe('ValidarSalidaUseCase', () => {
     boletoRepository.findById.mockResolvedValue(boleto);
     boletoRepository.actualizarIngresoAtomico.mockResolvedValue(false);
 
-    await expect(useCase.execute({ uuid: 'boleto-1', token: TOKEN_PLANO }, CONTEXTO)).rejects.toBeInstanceOf(
-      ConflictException,
-    );
+    await expect(
+      useCase.execute({ eventoId: EVENTO_ID, uuid: 'boleto-1', token: TOKEN_PLANO }, CONTEXTO),
+    ).rejects.toBeInstanceOf(ConflictException);
+  });
+  describe('evento del escaneo', () => {
+    it('responde OTRO_EVENTO y no toca el boleto si pertenece a otro evento', async () => {
+      boletoRepository.findById.mockResolvedValue(crearBoleto());
+      eventoRepository.findById.mockResolvedValue(crearEvento(EstadoEvento.ACTIVO, 'evento-2'));
+
+      const resultado = await useCase.execute(
+        { eventoId: 'evento-2', uuid: 'boleto-1', token: TOKEN_PLANO, personasSalen: 1 },
+        CONTEXTO,
+      );
+
+      expect(resultado.resultado).toBe(ResultadoEscaneo.OTRO_EVENTO);
+      expect(resultado.evento?.id).toBe('evento-2');
+      expect(boletoRepository.actualizarIngresoAtomico).not.toHaveBeenCalled();
+      expect(escaneoRepository.create).toHaveBeenCalledWith(
+        expect.objectContaining({ boletoId: 'boleto-1', resultado: ResultadoEscaneo.OTRO_EVENTO }),
+      );
+      expect(bitacoraRepository.registrar).toHaveBeenCalledWith(
+        expect.objectContaining({ accion: 'ESCANEO_SALIDA_OTROEVENTO' }),
+      );
+    });
+
+    it('responde EVENTO_CERRADO y no toca el boleto si el evento esta cerrado', async () => {
+      boletoRepository.findById.mockResolvedValue(crearBoleto());
+      eventoRepository.findById.mockResolvedValue(crearEvento(EstadoEvento.CERRADO));
+
+      const resultado = await useCase.execute(
+        { eventoId: EVENTO_ID, uuid: 'boleto-1', token: TOKEN_PLANO, personasSalen: 1 },
+        CONTEXTO,
+      );
+
+      expect(resultado.resultado).toBe(ResultadoEscaneo.EVENTO_CERRADO);
+      expect(boletoRepository.findById).not.toHaveBeenCalled();
+      expect(boletoRepository.actualizarIngresoAtomico).not.toHaveBeenCalled();
+      expect(bitacoraRepository.registrar).toHaveBeenCalledWith(
+        expect.objectContaining({ accion: 'ESCANEO_SALIDA_EVENTOCERRADO' }),
+      );
+    });
+
+    it('responde EVENTO_CERRADO si el evento no existe', async () => {
+      eventoRepository.findById.mockResolvedValue(null);
+
+      const resultado = await useCase.execute(
+        { eventoId: 'no-existe', uuid: 'boleto-1', token: TOKEN_PLANO },
+        { ...CONTEXTO, rol: RolNombre.ADMIN },
+      );
+
+      expect(resultado.resultado).toBe(ResultadoEscaneo.EVENTO_CERRADO);
+      expect(boletoRepository.findById).not.toHaveBeenCalled();
+    });
+
+    it('lanza ForbiddenException si el escaneador no esta asignado al evento', async () => {
+      boletoRepository.findById.mockResolvedValue(crearBoleto());
+      eventoEscaneadorRepository.estaAsignado.mockResolvedValue(false);
+
+      await expect(
+        useCase.execute({ eventoId: EVENTO_ID, uuid: 'boleto-1', token: TOKEN_PLANO }, CONTEXTO),
+      ).rejects.toBeInstanceOf(ForbiddenException);
+      expect(eventoEscaneadorRepository.estaAsignado).toHaveBeenCalledWith(EVENTO_ID, 'escaneador-1');
+      expect(boletoRepository.findById).not.toHaveBeenCalled();
+      expect(boletoRepository.actualizarIngresoAtomico).not.toHaveBeenCalled();
+    });
+
+    it('un admin puede escanear sin estar asignado al evento', async () => {
+      boletoRepository.findById.mockResolvedValue(crearBoleto());
+      boletoRepository.actualizarIngresoAtomico.mockResolvedValue(true);
+      eventoEscaneadorRepository.estaAsignado.mockResolvedValue(false);
+
+      const resultado = await useCase.execute(
+        { eventoId: EVENTO_ID, uuid: 'boleto-1', token: TOKEN_PLANO, personasSalen: 1 },
+        { ...CONTEXTO, rol: RolNombre.ADMIN },
+      );
+
+      expect(resultado.resultado).toBe(ResultadoEscaneo.SALIDA_VALIDA);
+      expect(eventoEscaneadorRepository.estaAsignado).not.toHaveBeenCalled();
+    });
+
+    it('un escaneador asignado valida un boleto de su evento e incluye el nombre del evento', async () => {
+      boletoRepository.findById.mockResolvedValue(crearBoleto());
+      boletoRepository.actualizarIngresoAtomico.mockResolvedValue(true);
+
+      const resultado = await useCase.execute(
+        { eventoId: EVENTO_ID, uuid: 'boleto-1', token: TOKEN_PLANO, personasSalen: 1 },
+        CONTEXTO,
+      );
+
+      expect(resultado.resultado).toBe(ResultadoEscaneo.SALIDA_VALIDA);
+      expect(resultado.evento).toEqual({ id: EVENTO_ID, nombre: 'Evento de prueba' });
+    });
   });
 });

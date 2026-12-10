@@ -7,6 +7,7 @@ import {
   Param,
   Patch,
   Post,
+  Put,
   Query,
   StreamableFile,
   UploadedFile,
@@ -16,7 +17,12 @@ import {
 import { FileInterceptor } from '@nestjs/platform-express';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { IsEnum, IsOptional } from 'class-validator';
-import { CrearEventoDto, DuplicarConfiguracionDto, EditarEventoDto } from '@application/dtos/eventos.dto';
+import {
+  AsignarEscaneadoresDto,
+  CrearEventoDto,
+  DuplicarConfiguracionDto,
+  EditarEventoDto,
+} from '@application/dtos/eventos.dto';
 import { CrearEventoUseCase } from '@application/use-cases/eventos/crear-evento.use-case';
 import { EditarEventoUseCase } from '@application/use-cases/eventos/editar-evento.use-case';
 import { CerrarEventoUseCase } from '@application/use-cases/eventos/cerrar-evento.use-case';
@@ -26,6 +32,7 @@ import { SubirLogoEventoUseCase } from '@application/use-cases/eventos/subir-log
 import { ObtenerLogoEventoUseCase } from '@application/use-cases/eventos/obtener-logo-evento.use-case';
 import { SubirFondoEventoUseCase } from '@application/use-cases/eventos/subir-fondo-evento.use-case';
 import { ObtenerFondoEventoUseCase } from '@application/use-cases/eventos/obtener-fondo-evento.use-case';
+import { AsignarEscaneadoresUseCase } from '@application/use-cases/eventos/asignar-escaneadores.use-case';
 import { EventoEntity } from '@domain/entities/evento.entity';
 import { EstadoEvento } from '@domain/enums/estado-evento.enum';
 import { RolNombre } from '@domain/enums/rol.enum';
@@ -56,6 +63,7 @@ export class EventosController {
     private readonly obtenerLogoEventoUseCase: ObtenerLogoEventoUseCase,
     private readonly subirFondoEventoUseCase: SubirFondoEventoUseCase,
     private readonly obtenerFondoEventoUseCase: ObtenerFondoEventoUseCase,
+    private readonly asignarEscaneadoresUseCase: AsignarEscaneadoresUseCase,
   ) {}
 
   @Get()
@@ -78,6 +86,22 @@ export class EventosController {
   async obtenerFondo(@Param('id') id: string): Promise<StreamableFile> {
     const { contenido, contentType } = await this.obtenerFondoEventoUseCase.execute(id);
     return new StreamableFile(contenido, { type: contentType });
+  }
+
+  @Roles(RolNombre.ADMIN)
+  @Get(':id/escaneadores')
+  async listarEscaneadores(@Param('id') id: string): Promise<{ escaneadorIds: string[] }> {
+    return this.asignarEscaneadoresUseCase.listar(id);
+  }
+
+  /** Reemplaza la lista de escaneadores que pueden validar boletos en este evento. */
+  @Roles(RolNombre.ADMIN)
+  @Put(':id/escaneadores')
+  async asignarEscaneadores(
+    @Param('id') id: string,
+    @Body() dto: AsignarEscaneadoresDto,
+  ): Promise<{ escaneadorIds: string[] }> {
+    return this.asignarEscaneadoresUseCase.execute(id, dto.escaneadorIds);
   }
 
   @Roles(RolNombre.ADMIN)

@@ -9,6 +9,7 @@ import { SubirLogoEventoUseCase } from '@application/use-cases/eventos/subir-log
 import { ObtenerLogoEventoUseCase } from '@application/use-cases/eventos/obtener-logo-evento.use-case';
 import { SubirFondoEventoUseCase } from '@application/use-cases/eventos/subir-fondo-evento.use-case';
 import { ObtenerFondoEventoUseCase } from '@application/use-cases/eventos/obtener-fondo-evento.use-case';
+import { AsignarEscaneadoresUseCase } from '@application/use-cases/eventos/asignar-escaneadores.use-case';
 
 @Module({
   controllers: [EventosController],
@@ -22,6 +23,7 @@ import { ObtenerFondoEventoUseCase } from '@application/use-cases/eventos/obtene
     ObtenerLogoEventoUseCase,
     SubirFondoEventoUseCase,
     ObtenerFondoEventoUseCase,
+    AsignarEscaneadoresUseCase,
   ],
 })
 export class EventosModule {}

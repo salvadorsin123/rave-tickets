@@ -16,6 +16,7 @@ export const BOLETO_REPOSITORY = Symbol('BOLETO_REPOSITORY');
 export const ESCANEO_REPOSITORY = Symbol('ESCANEO_REPOSITORY');
 export const CONFIGURACION_REPOSITORY = Symbol('CONFIGURACION_REPOSITORY');
 export const BITACORA_REPOSITORY = Symbol('BITACORA_REPOSITORY');
+export const EVENTO_ESCANEADOR_REPOSITORY = Symbol('EVENTO_ESCANEADOR_REPOSITORY');
 
 export interface CrearUsuarioData {
   nombre: string;
@@ -53,6 +54,18 @@ export interface EventoRepositoryPort {
   findAll(filtro?: FiltroEventos): Promise<EventoEntity[]>;
   create(data: CrearEventoData): Promise<EventoEntity>;
   update(evento: EventoEntity): Promise<EventoEntity>;
+}
+
+/**
+ * Asignacion de escaneadores a eventos. Un escaneador solo puede validar boletos de los
+ * eventos en los que esta asignado; sin asignacion no puede escanear nada.
+ */
+export interface EventoEscaneadorRepositoryPort {
+  findEscaneadorIds(eventoId: string): Promise<string[]>;
+  findEventoIds(usuarioId: string): Promise<string[]>;
+  estaAsignado(eventoId: string, usuarioId: string): Promise<boolean>;
+  /** Sustituye por completo la lista de escaneadores asignados al evento. */
+  reemplazar(eventoId: string, usuarioIds: string[]): Promise<void>;
 }
 
 export interface CrearVentaData {

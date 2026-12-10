@@ -2,6 +2,10 @@ import { IsInt, IsOptional, IsString, IsUUID, Min } from 'class-validator';
 import { ResultadoEscaneo } from '@domain/enums/resultado-escaneo.enum';
 
 export class ValidarEntradaDto {
+  /** Evento en cuya puerta se escanea: el boleto debe pertenecer a el. */
+  @IsUUID()
+  eventoId!: string;
+
   @IsUUID()
   uuid!: string;
 
@@ -16,6 +20,10 @@ export class ValidarEntradaDto {
 }
 
 export class ValidarSalidaDto {
+  /** Evento en cuya puerta se escanea: el boleto debe pertenecer a el. */
+  @IsUUID()
+  eventoId!: string;
+
   @IsUUID()
   uuid!: string;
 
@@ -32,6 +40,11 @@ export class ValidarSalidaDto {
 export interface ResultadoValidacionDto {
   resultado: ResultadoEscaneo;
   mensaje: string;
+  /** Evento en el que se escaneo, para que el escaneador confirme que esta en la puerta correcta. */
+  evento?: {
+    id: string;
+    nombre: string;
+  };
   boleto?: {
     folio: string;
     nombreComprador: string;
