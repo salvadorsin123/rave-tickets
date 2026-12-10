@@ -20,7 +20,7 @@ function CampoImagen({
   ayuda: string;
   previewSrc: string | null;
   onSeleccionar: (e: ChangeEvent<HTMLInputElement>) => void;
-  inputRef: React.RefObject<HTMLInputElement>;
+  inputRef: React.RefObject<HTMLInputElement | null>;
 }) {
   return (
     <div className="flex flex-col gap-1.5">

@@ -89,26 +89,27 @@ async function manejar(request: NextRequest, segments: string[]): Promise<NextRe
   return response;
 }
 
+// Desde Next 15, `params` llega como Promise.
 interface RouteContext {
-  params: { path: string[] };
+  params: Promise<{ path: string[] }>;
 }
 
 export async function GET(request: NextRequest, ctx: RouteContext) {
-  return manejar(request, ctx.params.path);
+  return manejar(request, (await ctx.params).path);
 }
 
 export async function POST(request: NextRequest, ctx: RouteContext) {
-  return manejar(request, ctx.params.path);
+  return manejar(request, (await ctx.params).path);
 }
 
 export async function PATCH(request: NextRequest, ctx: RouteContext) {
-  return manejar(request, ctx.params.path);
+  return manejar(request, (await ctx.params).path);
 }
 
 export async function PUT(request: NextRequest, ctx: RouteContext) {
-  return manejar(request, ctx.params.path);
+  return manejar(request, (await ctx.params).path);
 }
 
 export async function DELETE(request: NextRequest, ctx: RouteContext) {
-  return manejar(request, ctx.params.path);
+  return manejar(request, (await ctx.params).path);
 }
