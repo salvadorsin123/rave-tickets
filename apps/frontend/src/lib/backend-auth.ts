@@ -43,3 +43,28 @@ export async function refrescarAccessToken(refreshToken: string): Promise<string
   const body = (await response.json()) as { accessToken: string };
   return body.accessToken;
 }
+
+/**
+ * Revoca en el backend todas las sesiones del usuario (POST /auth/logout incrementa su
+ * tokenVersion). Si el access ya caduco, lo renueva con el refresh y reintenta: el caso
+ * tipico es cerrar sesion tras un rato sin actividad. Best-effort: si nada funciona, el
+ * llamador igual borra las cookies.
+ */
+export async function cerrarSesionEnBackend(accessToken?: string, refreshToken?: string): Promise<void> {
+  const logout = (token: string) =>
+    fetch(`${backendUrl()}/auth/logout`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}` },
+      cache: 'no-store',
+    });
+
+  const response = accessToken ? await logout(accessToken) : null;
+  if (response?.ok || !refreshToken) {
+    return;
+  }
+
+  const nuevoAccessToken = await refrescarAccessToken(refreshToken);
+  if (nuevoAccessToken) {
+    await logout(nuevoAccessToken);
+  }
+}

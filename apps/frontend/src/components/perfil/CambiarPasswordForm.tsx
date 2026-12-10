@@ -1,24 +1,19 @@
 'use client';
 
 import { FormEvent, useState } from 'react';
+import { useRouter } from 'next/navigation';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Field';
+import { AVISO_PASSWORD_CAMBIADA } from '@/components/auth/LoginForm';
 import { apiClient, ApiError } from '@/lib/api-client';
-import { useToast } from '@/components/ui/Toast';
 
 export function CambiarPasswordForm() {
-  const { mostrar } = useToast();
+  const router = useRouter();
   const [passwordActual, setPasswordActual] = useState('');
   const [passwordNueva, setPasswordNueva] = useState('');
   const [confirmacion, setConfirmacion] = useState('');
   const [guardando, setGuardando] = useState(false);
   const [error, setError] = useState<string | null>(null);
-
-  function limpiar() {
-    setPasswordActual('');
-    setPasswordNueva('');
-    setConfirmacion('');
-  }
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
@@ -32,8 +27,10 @@ export function CambiarPasswordForm() {
     setGuardando(true);
     try {
       await apiClient.patch('auth/password', { passwordActual, passwordNueva });
-      mostrar('Contraseña actualizada', 'success');
-      limpiar();
+      // El backend invalida todas las sesiones al cambiar la contrasena, incluida esta: se
+      // borran las cookies y se vuelve a pedir el login con la contrasena nueva.
+      await fetch('/api/auth/logout', { method: 'POST' });
+      router.replace(`/login?aviso=${AVISO_PASSWORD_CAMBIADA}`);
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'No se pudo actualizar la contraseña');
     } finally {

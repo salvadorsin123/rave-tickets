@@ -1,7 +1,15 @@
-import { NextResponse } from 'next/server';
+import { NextRequest, NextResponse } from 'next/server';
+import { cerrarSesionEnBackend } from '@/lib/backend-auth';
 import { ACCESS_COOKIE, REFRESH_COOKIE, USER_COOKIE } from '@/lib/auth-cookies';
 
-export async function POST(): Promise<NextResponse> {
+export async function POST(request: NextRequest): Promise<NextResponse> {
+  // Borrar las cookies no basta: un access o refresh copiado antes seguiria sirviendo hasta
+  // caducar. Se revocan en el backend y, aunque eso falle, las cookies se borran igual.
+  await cerrarSesionEnBackend(
+    request.cookies.get(ACCESS_COOKIE)?.value,
+    request.cookies.get(REFRESH_COOKIE)?.value,
+  ).catch(() => undefined);
+
   const response = NextResponse.json({ ok: true });
   response.cookies.delete(ACCESS_COOKIE);
   response.cookies.delete(REFRESH_COOKIE);

@@ -22,6 +22,9 @@ export class CambiarPasswordPropioUseCase {
     }
 
     usuario.cambiarPasswordHash(await this.passwordHasher.hash(dto.passwordNueva));
+    // Cambiar la contrasena es la reaccion habitual ante una sospecha: si no cerrara las
+    // sesiones abiertas, un token robado seguiria sirviendo hasta caducar (7 dias el refresh).
+    usuario.invalidarSesiones();
     await this.usuarioRepository.update(usuario);
   }
 }

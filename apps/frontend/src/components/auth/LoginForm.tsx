@@ -6,6 +6,9 @@ import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Field';
 import { esAdminOMas } from '@/types/enums';
 
+/** Valor de ?aviso= con el que se llega aqui tras cambiar la propia contrasena. */
+export const AVISO_PASSWORD_CAMBIADA = 'password-cambiada';
+
 export function LoginForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -61,6 +64,9 @@ export function LoginForm() {
         value={password}
         onChange={(e) => setPassword(e.target.value)}
       />
+      {!error && searchParams.get('aviso') === AVISO_PASSWORD_CAMBIADA && (
+        <p className="text-sm text-neon-cyan">Contraseña actualizada. Inicia sesión con la contraseña nueva.</p>
+      )}
       {error && <p className="text-sm text-neon-red">{error}</p>}
       <Button type="submit" loading={cargando} className="mt-2 w-full">
         Iniciar sesión
