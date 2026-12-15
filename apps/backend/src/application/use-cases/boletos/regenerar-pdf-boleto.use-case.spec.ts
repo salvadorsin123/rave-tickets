@@ -56,7 +56,6 @@ describe('RegenerarPdfBoletoUseCase (V-22)', () => {
       findById: jest.fn().mockImplementation(async () => fila),
       findByVentaId: jest.fn(),
       findAll: jest.fn(),
-      create: jest.fn(),
       asignarPdfUrl: jest.fn(),
       rotarToken: jest.fn().mockImplementation(async (_id: string, nuevoHash: string) => {
         fila = crearBoleto(fila.estado, nuevoHash, null);

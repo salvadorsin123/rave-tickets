@@ -58,7 +58,6 @@ describe('Boletos con propiedad del evento', () => {
       findById: jest.fn().mockResolvedValue(boleto),
       findByVentaId: jest.fn(),
       findAll: jest.fn().mockResolvedValue([]),
-      create: jest.fn(),
       asignarPdfUrl: jest.fn(),
       rotarToken: jest.fn(),
       cambiarEstadoAtomico: jest.fn(),

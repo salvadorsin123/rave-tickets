@@ -108,14 +108,6 @@ export interface VentaRepositoryPort {
   ): Promise<{ venta: VentaEntity; boleto: BoletoEntity }>;
 }
 
-export interface CrearBoletoData {
-  folio: string;
-  ventaId: string;
-  eventoId: string;
-  tokenValidacionHash: string;
-  personasCompradas: number;
-}
-
 export interface FiltroBoletos {
   eventoId?: string;
   /** Solo los boletos de eventos de este creador. */
@@ -128,7 +120,6 @@ export interface BoletoRepositoryPort {
   findById(id: string): Promise<BoletoEntity | null>;
   findByVentaId(ventaId: string): Promise<BoletoEntity | null>;
   findAll(filtro?: FiltroBoletos): Promise<BoletoEntity[]>;
-  create(data: CrearBoletoData): Promise<BoletoEntity>;
   /**
    * Guarda pdfUrl solo si el boleto sigue con `tokenValidacionHash` (el del token cuyo QR va
    * en ese PDF). Devuelve false si otra regeneracion ya roto el token: ese PDF no vale.

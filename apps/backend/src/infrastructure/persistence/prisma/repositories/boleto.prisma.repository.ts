@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { Boleto as BoletoRow } from '@prisma/client';
-import { BoletoRepositoryPort, CrearBoletoData, FiltroBoletos } from '@application/ports/repositories.port';
+import { BoletoRepositoryPort, FiltroBoletos } from '@application/ports/repositories.port';
 import { BoletoEntity } from '@domain/entities/boleto.entity';
 import { ESTADOS_TERMINALES, EstadoBoleto } from '@domain/enums/estado-boleto.enum';
 import { PrismaService } from '../prisma.service';
@@ -37,21 +37,6 @@ export class BoletoPrismaRepository implements BoletoRepositoryPort {
       orderBy: { createdAt: 'desc' },
     });
     return rows.map((row) => this.toDomain(row));
-  }
-
-  async create(data: CrearBoletoData): Promise<BoletoEntity> {
-    const row = await this.prisma.boleto.create({
-      data: {
-        folio: data.folio,
-        ventaId: data.ventaId,
-        eventoId: data.eventoId,
-        tokenValidacionHash: data.tokenValidacionHash,
-        personasCompradas: data.personasCompradas,
-        personasIngresadas: 0,
-        estado: EstadoBoleto.PENDIENTE,
-      },
-    });
-    return this.toDomain(row);
   }
 
   async asignarPdfUrl(boletoId: string, pdfUrl: string, tokenValidacionHash: string): Promise<boolean> {

@@ -89,7 +89,6 @@ describe('ValidarSalidaUseCase', () => {
       findById: jest.fn(),
       findByVentaId: jest.fn(),
       findAll: jest.fn(),
-      create: jest.fn(),
       asignarPdfUrl: jest.fn(),
       rotarToken: jest.fn(),
       cambiarEstadoAtomico: jest.fn(),

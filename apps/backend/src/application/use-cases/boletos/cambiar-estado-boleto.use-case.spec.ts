@@ -57,7 +57,6 @@ describe.each(CASOS)('%s (concurrencia con escaneos)', (_nombre, estadoNuevo, ej
       findById: jest.fn().mockResolvedValue(crearBoleto()),
       findByVentaId: jest.fn(),
       findAll: jest.fn(),
-      create: jest.fn(),
       asignarPdfUrl: jest.fn(),
       rotarToken: jest.fn(),
       cambiarEstadoAtomico: jest.fn(),
