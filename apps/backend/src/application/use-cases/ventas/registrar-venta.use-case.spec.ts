@@ -1,4 +1,4 @@
-import { NotFoundException } from '@nestjs/common';
+import { ForbiddenException, NotFoundException } from '@nestjs/common';
 import { RegistrarVentaUseCase } from './registrar-venta.use-case';
 import { GenerarBoletoUseCase } from '@application/use-cases/boletos/generar-boleto.use-case';
 import { EventoEntity } from '@domain/entities/evento.entity';
@@ -6,10 +6,20 @@ import { VentaEntity } from '@domain/entities/venta.entity';
 import { BoletoEntity } from '@domain/entities/boleto.entity';
 import { EstadoEvento } from '@domain/enums/estado-evento.enum';
 import { EstadoBoleto } from '@domain/enums/estado-boleto.enum';
-import { EventoRepositoryPort, VentaRepositoryPort } from '@application/ports/repositories.port';
+import { RolNombre } from '@domain/enums/rol.enum';
+import { ReglaDeNegocioError } from '@domain/errors/regla-de-negocio.error';
+import {
+  BitacoraRepositoryPort,
+  CrearVentaData,
+  EventoRepositoryPort,
+  VentaRepositoryPort,
+} from '@application/ports/repositories.port';
 import { TokenValidacion } from '@domain/value-objects/token-validacion.vo';
 
-function crearEvento(estado: EstadoEvento = EstadoEvento.ACTIVO): EventoEntity {
+function crearEvento(
+  estado: EstadoEvento = EstadoEvento.ACTIVO,
+  precioBase: number | null = 500,
+): EventoEntity {
   return new EventoEntity(
     'evento-1',
     'Rave de prueba',
@@ -19,7 +29,7 @@ function crearEvento(estado: EstadoEvento = EstadoEvento.ACTIVO): EventoEntity {
     null,
     null,
     estado,
-    null,
+    precioBase,
     'admin-1',
     new Date(),
     new Date(),
@@ -42,9 +52,28 @@ function crearBoleto(pdfUrl: string | null): BoletoEntity {
   );
 }
 
+/** Simula la BD: devuelve una venta con exactamente los datos que el caso de uso mando guardar. */
+function ventaGuardada(data: CrearVentaData): VentaEntity {
+  return new VentaEntity(
+    'venta-1',
+    data.eventoId,
+    data.nombreComprador,
+    data.email,
+    data.cantidadPersonas,
+    data.montoTotal,
+    data.registradoPorId,
+    new Date(),
+    data.precioUnitarioAplicado,
+    0,
+    data.esCortesia,
+    data.motivoCortesia,
+  );
+}
+
 describe('RegistrarVentaUseCase', () => {
   let eventoRepository: jest.Mocked<EventoRepositoryPort>;
   let ventaRepository: jest.Mocked<VentaRepositoryPort>;
+  let bitacoraRepository: jest.Mocked<BitacoraRepositoryPort>;
   let generarBoletoUseCase: { execute: jest.Mock };
   let useCase: RegistrarVentaUseCase;
 
@@ -53,22 +82,37 @@ describe('RegistrarVentaUseCase', () => {
     ventaRepository = {
       findById: jest.fn(),
       findAll: jest.fn(),
-      registrarConBoleto: jest.fn(),
+      registrarConBoleto: jest.fn().mockImplementation(async (data: CrearVentaData) => ({
+        venta: ventaGuardada(data),
+        boleto: crearBoleto(null),
+      })),
     };
-    generarBoletoUseCase = { execute: jest.fn() };
+    bitacoraRepository = { registrar: jest.fn().mockResolvedValue(undefined), findAll: jest.fn() };
+    generarBoletoUseCase = {
+      execute: jest.fn(async (_venta: VentaEntity, boleto: BoletoEntity) => boleto),
+    };
 
     useCase = new RegistrarVentaUseCase(
       eventoRepository,
       ventaRepository,
+      bitacoraRepository,
       generarBoletoUseCase as unknown as GenerarBoletoUseCase,
     );
   });
+
+  function datosGuardados(): CrearVentaData {
+    return ventaRepository.registrarConBoleto.mock.calls[0][0];
+  }
 
   it('lanza NotFoundException si el evento no existe', async () => {
     eventoRepository.findById.mockResolvedValue(null);
 
     await expect(
-      useCase.execute({ eventoId: 'no-existe', nombreComprador: 'Juan', cantidadPersonas: 1 }, 'admin-1'),
+      useCase.execute(
+        { eventoId: 'no-existe', nombreComprador: 'Juan', cantidadPersonas: 1 },
+        'admin-1',
+        RolNombre.ADMIN,
+      ),
     ).rejects.toBeInstanceOf(NotFoundException);
   });
 
@@ -76,25 +120,27 @@ describe('RegistrarVentaUseCase', () => {
     eventoRepository.findById.mockResolvedValue(crearEvento(EstadoEvento.CERRADO));
 
     await expect(
-      useCase.execute({ eventoId: 'evento-1', nombreComprador: 'Juan', cantidadPersonas: 1 }, 'admin-1'),
+      useCase.execute(
+        { eventoId: 'evento-1', nombreComprador: 'Juan', cantidadPersonas: 1 },
+        'admin-1',
+        RolNombre.ADMIN,
+      ),
     ).rejects.toThrow('No se pueden registrar ventas en un evento cerrado');
     expect(ventaRepository.registrarConBoleto).not.toHaveBeenCalled();
   });
 
   it('crea venta y boleto en una sola operacion transaccional y despues genera el PDF', async () => {
     eventoRepository.findById.mockResolvedValue(crearEvento());
-    const venta = new VentaEntity('venta-1', 'evento-1', 'Juan Perez', null, 2, 500, 'admin-1', new Date());
-    const boletoCreado = crearBoleto(null);
     const boletoConPdf = crearBoleto('boletos/RV2026-001.pdf');
-    ventaRepository.registrarConBoleto.mockResolvedValue({ venta, boleto: boletoCreado });
     generarBoletoUseCase.execute.mockResolvedValue(boletoConPdf);
 
     const resultado = await useCase.execute(
-      { eventoId: 'evento-1', nombreComprador: 'Juan Perez', cantidadPersonas: 2, montoTotal: 500 },
+      { eventoId: 'evento-1', nombreComprador: 'Juan Perez', cantidadPersonas: 2 },
       'admin-1',
+      RolNombre.ADMIN,
     );
 
-    expect(resultado).toEqual({ venta, boleto: boletoConPdf });
+    expect(resultado.boleto).toBe(boletoConPdf);
     expect(ventaRepository.registrarConBoleto).toHaveBeenCalledTimes(1);
     const [datosVenta, tokenHash] = ventaRepository.registrarConBoleto.mock.calls[0];
     expect(datosVenta).toEqual({
@@ -102,13 +148,16 @@ describe('RegistrarVentaUseCase', () => {
       nombreComprador: 'Juan Perez',
       email: null,
       cantidadPersonas: 2,
-      montoTotal: 500,
+      montoTotal: 1000,
+      precioUnitarioAplicado: 500,
+      esCortesia: false,
+      motivoCortesia: null,
       registradoPorId: 'admin-1',
     });
     // El PDF lleva el token en claro cuyo hash quedo guardado en el boleto.
     const [ventaPdf, boletoPdf, tokenPlano] = generarBoletoUseCase.execute.mock.calls[0];
-    expect(ventaPdf).toBe(venta);
-    expect(boletoPdf).toBe(boletoCreado);
+    expect(ventaPdf).toBe(resultado.venta);
+    expect(boletoPdf.id).toBe('boleto-1');
     expect(TokenValidacion.hashear(tokenPlano)).toBe(tokenHash);
     expect(ventaRepository.registrarConBoleto.mock.invocationCallOrder[0]).toBeLessThan(
       generarBoletoUseCase.execute.mock.invocationCallOrder[0],
@@ -120,8 +169,153 @@ describe('RegistrarVentaUseCase', () => {
     ventaRepository.registrarConBoleto.mockRejectedValue(new Error('folio duplicado'));
 
     await expect(
-      useCase.execute({ eventoId: 'evento-1', nombreComprador: 'Juan', cantidadPersonas: 1 }, 'admin-1'),
+      useCase.execute(
+        { eventoId: 'evento-1', nombreComprador: 'Juan', cantidadPersonas: 1 },
+        'admin-1',
+        RolNombre.ADMIN,
+      ),
     ).rejects.toThrow('folio duplicado');
     expect(generarBoletoUseCase.execute).not.toHaveBeenCalled();
+  });
+
+  describe('precio calculado en el servidor (V-10)', () => {
+    it('calcula montoTotal = precioBase x personas con el precio vigente del evento (5 x 500 = 2500)', async () => {
+      eventoRepository.findById.mockResolvedValue(crearEvento(EstadoEvento.ACTIVO, 500));
+
+      const { venta } = await useCase.execute(
+        { eventoId: 'evento-1', nombreComprador: 'Juan', cantidadPersonas: 5 },
+        'admin-1',
+        RolNombre.ADMIN,
+      );
+
+      expect(datosGuardados()).toMatchObject({ montoTotal: 2500, precioUnitarioAplicado: 500 });
+      expect(venta.montoTotal).toBe(2500);
+      expect(bitacoraRepository.registrar).not.toHaveBeenCalled();
+    });
+
+    it('ignora cualquier monto que se cuele en el dto (el ValidationPipe ya lo rechaza con 400)', async () => {
+      eventoRepository.findById.mockResolvedValue(crearEvento(EstadoEvento.ACTIVO, 500));
+      const dtoConMonto = {
+        eventoId: 'evento-1',
+        nombreComprador: 'Juan',
+        cantidadPersonas: 5,
+        montoTotal: 0.01,
+      };
+
+      await useCase.execute(dtoConMonto, 'admin-1', RolNombre.ADMIN);
+
+      expect(datosGuardados().montoTotal).toBe(2500);
+    });
+
+    it('calcula en centavos enteros, sin errores de coma flotante (3 x 19.99 = 59.97)', async () => {
+      eventoRepository.findById.mockResolvedValue(crearEvento(EstadoEvento.ACTIVO, 19.99));
+
+      await useCase.execute(
+        { eventoId: 'evento-1', nombreComprador: 'Juan', cantidadPersonas: 3 },
+        'admin-1',
+        RolNombre.ADMIN,
+      );
+
+      // En float, 19.99 * 3 = 59.970000000000006.
+      expect(datosGuardados().montoTotal).toBe(59.97);
+    });
+
+    it('rechaza con ReglaDeNegocioError (409) un total que no cabe en Decimal(10,2)', async () => {
+      eventoRepository.findById.mockResolvedValue(crearEvento(EstadoEvento.ACTIVO, 99999999.99));
+
+      await expect(
+        useCase.execute(
+          { eventoId: 'evento-1', nombreComprador: 'Juan', cantidadPersonas: 2 },
+          'admin-1',
+          RolNombre.ADMIN,
+        ),
+      ).rejects.toBeInstanceOf(ReglaDeNegocioError);
+      expect(ventaRepository.registrarConBoleto).not.toHaveBeenCalled();
+    });
+
+    it('bloquea con ReglaDeNegocioError (409) la venta ordinaria si el evento no tiene precio', async () => {
+      eventoRepository.findById.mockResolvedValue(crearEvento(EstadoEvento.ACTIVO, null));
+
+      await expect(
+        useCase.execute(
+          { eventoId: 'evento-1', nombreComprador: 'Juan', cantidadPersonas: 1 },
+          'admin-1',
+          RolNombre.ADMIN,
+        ),
+      ).rejects.toThrow(
+        new ReglaDeNegocioError('El evento no tiene precio definido: solo se pueden emitir cortesias'),
+      );
+      expect(ventaRepository.registrarConBoleto).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('cortesias', () => {
+    const cortesia = {
+      eventoId: 'evento-1',
+      nombreComprador: 'Ana Prensa',
+      cantidadPersonas: 2,
+      esCortesia: true,
+      motivoCortesia: 'Prensa',
+    };
+
+    it('emite la cortesia con monto 0, guarda el snapshot y la registra en bitacora', async () => {
+      eventoRepository.findById.mockResolvedValue(crearEvento(EstadoEvento.ACTIVO, 500));
+
+      const { venta } = await useCase.execute(cortesia, 'admin-1', RolNombre.ADMIN);
+
+      expect(datosGuardados()).toMatchObject({
+        montoTotal: 0,
+        precioUnitarioAplicado: 500,
+        esCortesia: true,
+        motivoCortesia: 'Prensa',
+        registradoPorId: 'admin-1',
+      });
+      expect(venta.montoTotal).toBe(0);
+      expect(bitacoraRepository.registrar).toHaveBeenCalledWith({
+        usuarioId: 'admin-1',
+        accion: 'VENTA_CORTESIA',
+        entidadAfectada: 'Venta',
+        entidadId: 'venta-1',
+        detalles: 'Folio RV2026-001. Motivo: Prensa',
+        ipAddress: null,
+      });
+    });
+
+    it('permite la cortesia en un evento sin precio', async () => {
+      eventoRepository.findById.mockResolvedValue(crearEvento(EstadoEvento.ACTIVO, null));
+
+      await useCase.execute(cortesia, 'admin-1', RolNombre.SUPER_ADMIN);
+
+      expect(datosGuardados()).toMatchObject({
+        montoTotal: 0,
+        precioUnitarioAplicado: null,
+        esCortesia: true,
+      });
+      expect(bitacoraRepository.registrar).toHaveBeenCalledTimes(1);
+    });
+
+    it('solo un admin o super_admin puede emitir cortesias', async () => {
+      eventoRepository.findById.mockResolvedValue(crearEvento());
+
+      await expect(useCase.execute(cortesia, 'esc-1', RolNombre.ESCANEADOR)).rejects.toBeInstanceOf(
+        ForbiddenException,
+      );
+      expect(ventaRepository.registrarConBoleto).not.toHaveBeenCalled();
+    });
+
+    it('una venta ordinaria con precio 0 tambien queda en bitacora', async () => {
+      eventoRepository.findById.mockResolvedValue(crearEvento(EstadoEvento.ACTIVO, 0));
+
+      await useCase.execute(
+        { eventoId: 'evento-1', nombreComprador: 'Juan', cantidadPersonas: 3 },
+        'admin-1',
+        RolNombre.ADMIN,
+      );
+
+      expect(datosGuardados()).toMatchObject({ montoTotal: 0, precioUnitarioAplicado: 0, esCortesia: false });
+      expect(bitacoraRepository.registrar).toHaveBeenCalledWith(
+        expect.objectContaining({ accion: 'VENTA_MONTO_CERO', entidadId: 'venta-1' }),
+      );
+    });
   });
 });

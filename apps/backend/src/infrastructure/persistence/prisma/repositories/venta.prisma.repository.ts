@@ -51,6 +51,9 @@ export class VentaPrismaRepository implements VentaRepositoryPort {
               email: data.email,
               cantidadPersonas: data.cantidadPersonas,
               montoTotal: data.montoTotal,
+              precioUnitarioAplicado: data.precioUnitarioAplicado,
+              esCortesia: data.esCortesia,
+              motivoCortesia: data.motivoCortesia,
               registradoPorId: data.registradoPorId,
             },
           });
@@ -120,6 +123,10 @@ export class VentaPrismaRepository implements VentaRepositoryPort {
       row.montoTotal ? Number(row.montoTotal) : null,
       row.registradoPorId,
       row.fechaCompra,
+      row.precioUnitarioAplicado ? Number(row.precioUnitarioAplicado) : null,
+      Number(row.descuentoAplicado),
+      row.esCortesia,
+      row.motivoCortesia,
     );
   }
 

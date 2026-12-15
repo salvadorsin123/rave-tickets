@@ -55,6 +55,8 @@ export class ExportarReporteUseCase {
           email: v.email ?? '',
           personas: v.cantidadPersonas,
           monto: v.montoTotal ?? 0,
+          cortesia: v.esCortesia ? 'Si' : 'No',
+          motivoCortesia: v.motivoCortesia ?? '',
           fechaCompra: v.fechaCompra.toISOString(),
         }));
       }

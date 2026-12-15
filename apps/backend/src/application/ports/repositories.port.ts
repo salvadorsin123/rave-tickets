@@ -75,7 +75,11 @@ export interface CrearVentaData {
   nombreComprador: string;
   email: string | null;
   cantidadPersonas: number;
-  montoTotal: number | null;
+  /** Calculado en el servidor; 0 en cortesias. Junto con los tres siguientes es el snapshot financiero. */
+  montoTotal: number;
+  precioUnitarioAplicado: number | null;
+  esCortesia: boolean;
+  motivoCortesia: string | null;
   registradoPorId: string;
 }
 

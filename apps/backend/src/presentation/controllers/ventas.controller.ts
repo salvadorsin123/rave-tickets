@@ -47,6 +47,6 @@ export class VentasController {
     @Body() dto: RegistrarVentaDto,
     @CurrentUser() usuario: TokenPayload,
   ): Promise<VentaConBoleto> {
-    return this.registrarVentaUseCase.execute(dto, usuario.sub);
+    return this.registrarVentaUseCase.execute(dto, usuario.sub, usuario.rol);
   }
 }

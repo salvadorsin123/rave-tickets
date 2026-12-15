@@ -5,6 +5,7 @@ import { Modal } from '@/components/ui/Modal';
 import { Button } from '@/components/ui/Button';
 import { apiClient, ApiError } from '@/lib/api-client';
 import { useToast } from '@/components/ui/Toast';
+import { formatoMoneda } from '@/lib/formato-moneda';
 import type { VentaConBoleto } from '@/types/models';
 
 export function VentaExitoModal({ resultado, onClose }: { resultado: VentaConBoleto | null; onClose: () => void }) {
@@ -37,6 +38,11 @@ export function VentaExitoModal({ resultado, onClose }: { resultado: VentaConBol
         <p className="text-sm text-base-300">
           {resultado.venta.nombreComprador} · {resultado.venta.cantidadPersonas}{' '}
           {resultado.venta.cantidadPersonas === 1 ? 'persona' : 'personas'}
+        </p>
+        <p className="text-sm font-semibold text-base-100">
+          {resultado.venta.esCortesia
+            ? `Cortesía (sin costo) · ${resultado.venta.motivoCortesia}`
+            : `Total: ${formatoMoneda(resultado.venta.montoTotal)}`}
         </p>
         <p className="text-xs text-base-500">El PDF con el código QR ya fue generado y almacenado.</p>
         <div className="mt-3 flex gap-2">

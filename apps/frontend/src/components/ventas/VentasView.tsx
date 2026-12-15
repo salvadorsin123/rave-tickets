@@ -10,12 +10,8 @@ import { VentaFormModal } from './VentaFormModal';
 import { VentaExitoModal } from './VentaExitoModal';
 import { ESTADO_BOLETO_LABEL } from '@/types/enums';
 import { ZONA_HORARIA_MX } from '@/lib/fecha-mexico';
+import { formatoMoneda } from '@/lib/formato-moneda';
 import type { BoletoResponse, VentaConBoleto, VentaEntity } from '@/types/models';
-
-function formatoMoneda(valor: number | null): string {
-  if (valor == null) return '—';
-  return new Intl.NumberFormat('es-MX', { style: 'currency', currency: 'MXN' }).format(valor);
-}
 
 export function VentasView() {
   const { eventoId, eventos, cargando: cargandoEventos } = useEventoContext();
@@ -90,7 +86,9 @@ export function VentasView() {
                     <td className="px-4 py-3 text-base-200">{venta.nombreComprador}</td>
                     <td className="px-4 py-3 text-base-400">{venta.email ?? '—'}</td>
                     <td className="px-4 py-3 text-base-300">{venta.cantidadPersonas}</td>
-                    <td className="px-4 py-3 text-base-300">{formatoMoneda(venta.montoTotal)}</td>
+                    <td className="px-4 py-3 text-base-300" title={venta.motivoCortesia ?? undefined}>
+                      {venta.esCortesia ? 'Cortesía' : formatoMoneda(venta.montoTotal)}
+                    </td>
                     <td className="px-4 py-3 text-base-400">
                       {new Date(venta.fechaCompra).toLocaleString('es-MX', {
                         dateStyle: 'short',
@@ -114,6 +112,7 @@ export function VentasView() {
           open={modalAbierto}
           onClose={() => setModalAbierto(false)}
           eventoId={eventoId}
+          precioBase={eventoActual?.precioBase ?? null}
           onRegistrada={(resultado) => {
             setModalAbierto(false);
             setResultadoExito(resultado);

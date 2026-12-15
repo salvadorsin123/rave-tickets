@@ -59,6 +59,10 @@ erDiagram
         string email
         int cantidadPersonas
         decimal montoTotal
+        decimal precioUnitarioAplicado
+        decimal descuentoAplicado
+        boolean esCortesia
+        string motivoCortesia
         uuid registradoPorId FK
         datetime fechaCompra
     }
@@ -161,7 +165,11 @@ erDiagram
 | nombreComprador | varchar(150) | NOT NULL |
 | email | varchar(255) | NULL |
 | cantidadPersonas | int | NOT NULL, CHECK > 0 |
-| montoTotal | decimal(10,2) | NULL |
+| montoTotal | decimal(10,2) | NULL. Lo calcula el servidor (`precioBase × cantidadPersonas`); 0 en cortesías |
+| precioUnitarioAplicado | decimal(10,2) | NULL. `precioBase` vigente al vender (snapshot) |
+| descuentoAplicado | decimal(10,2) | NOT NULL, default 0 (reservado para cupones) |
+| esCortesia | boolean | NOT NULL, default false |
+| motivoCortesia | varchar(255) | NULL; obligatorio si `esCortesia` |
 | registradoPorId | UUID | FK → Usuario.id (admin), NOT NULL |
 | fechaCompra | datetime2 | NOT NULL, default `now()` |
 

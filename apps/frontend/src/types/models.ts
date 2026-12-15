@@ -41,6 +41,10 @@ export interface VentaEntity {
   montoTotal: number | null;
   registradoPorId: string;
   fechaCompra: string;
+  precioUnitarioAplicado: number | null;
+  descuentoAplicado: number;
+  esCortesia: boolean;
+  motivoCortesia: string | null;
 }
 
 export interface BoletoResponse {

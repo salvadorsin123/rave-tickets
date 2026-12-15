@@ -111,7 +111,13 @@ model Venta {
   nombreComprador  String   @db.VarChar(150)
   email            String?  @db.VarChar(255)
   cantidadPersonas Int
-  montoTotal       Decimal? @db.Decimal(10, 2)
+  // Snapshot financiero (V-10): lo calcula el servidor al vender y no cambia despues,
+  // aunque se edite Evento.precioBase. Las cortesias van con montoTotal = 0 y motivo.
+  montoTotal             Decimal? @db.Decimal(10, 2)
+  precioUnitarioAplicado Decimal? @db.Decimal(10, 2)
+  descuentoAplicado      Decimal  @default(0) @db.Decimal(10, 2)
+  esCortesia             Boolean  @default(false)
+  motivoCortesia         String?  @db.VarChar(255)
   registradoPorId  String   @db.Uuid
   registradoPor    Usuario  @relation("VentaRegistradaPor", fields: [registradoPorId], references: [id], onDelete: NoAction, onUpdate: NoAction)
   fechaCompra      DateTime @default(now())

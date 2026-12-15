@@ -8,5 +8,10 @@ export class VentaEntity {
     public readonly montoTotal: number | null,
     public readonly registradoPorId: string,
     public readonly fechaCompra: Date,
+    // Snapshot financiero al momento de la venta (los defaults son los de la BD).
+    public readonly precioUnitarioAplicado: number | null = null,
+    public readonly descuentoAplicado: number = 0,
+    public readonly esCortesia: boolean = false,
+    public readonly motivoCortesia: string | null = null,
   ) {}
 }

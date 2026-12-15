@@ -1,7 +1,8 @@
+import { Transform } from 'class-transformer';
 import {
+  Equals,
   IsEmail,
   IsInt,
-  IsNumber,
   IsOptional,
   IsString,
   IsUUID,
@@ -9,6 +10,7 @@ import {
   MaxLength,
   Min,
   MinLength,
+  ValidateIf,
 } from 'class-validator';
 
 /**
@@ -35,8 +37,18 @@ export class RegistrarVentaDto {
   @Max(MAX_PERSONAS_POR_BOLETO)
   cantidadPersonas!: number;
 
+  // No hay montoTotal: el importe lo calcula el servidor con el precio vigente del evento
+  // (V-10). Si el cliente lo manda, el ValidationPipe (forbidNonWhitelisted) responde 400.
+
+  /** Boleto sin costo (prensa, staff, patrocinador...). Exige motivo y queda en bitacora. */
   @IsOptional()
-  @IsNumber()
-  @Min(0)
-  montoTotal?: number;
+  @Equals(true, { message: 'esCortesia solo admite true; para una venta ordinaria omitalo' })
+  esCortesia?: boolean;
+
+  @ValidateIf((dto: RegistrarVentaDto) => dto.esCortesia === true || dto.motivoCortesia !== undefined)
+  @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
+  @IsString()
+  @MinLength(3)
+  @MaxLength(255)
+  motivoCortesia?: string;
 }

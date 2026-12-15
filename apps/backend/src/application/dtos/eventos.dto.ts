@@ -1,4 +1,5 @@
 import { Type } from 'class-transformer';
+import { MONTO_MAXIMO } from '@domain/entities/evento.entity';
 import {
   IsArray,
   IsBoolean,
@@ -62,9 +63,11 @@ export class CrearEventoDto {
   @MaxLength(500)
   imagenFondoUrl?: string;
 
+  // Decimal(10,2): fuera de rango o con mas de 2 decimales Postgres respondia 500.
   @IsOptional()
-  @IsNumber()
+  @IsNumber({ maxDecimalPlaces: 2 })
   @Min(0)
+  @Max(MONTO_MAXIMO)
   precioBase?: number;
 
   @IsOptional()
@@ -113,9 +116,11 @@ export class EditarEventoDto {
   @MaxLength(500)
   imagenFondoUrl?: string;
 
+  // Decimal(10,2): fuera de rango o con mas de 2 decimales Postgres respondia 500.
   @IsOptional()
-  @IsNumber()
+  @IsNumber({ maxDecimalPlaces: 2 })
   @Min(0)
+  @Max(MONTO_MAXIMO)
   precioBase?: number;
 
   @IsOptional()

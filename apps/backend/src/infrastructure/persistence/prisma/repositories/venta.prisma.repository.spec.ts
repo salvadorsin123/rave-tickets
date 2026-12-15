@@ -8,11 +8,21 @@ const datosVenta = {
   email: null,
   cantidadPersonas: 2,
   montoTotal: 500,
+  precioUnitarioAplicado: 250,
+  esCortesia: false,
+  motivoCortesia: null,
   registradoPorId: 'admin-1',
 };
 
 function filaVenta(fechaCompra: Date) {
-  return { id: 'venta-1', ...datosVenta, montoTotal: new Prisma.Decimal(500), fechaCompra };
+  return {
+    id: 'venta-1',
+    ...datosVenta,
+    montoTotal: new Prisma.Decimal(500),
+    precioUnitarioAplicado: new Prisma.Decimal(250),
+    descuentoAplicado: new Prisma.Decimal(0),
+    fechaCompra,
+  };
 }
 
 function filaBoleto(folio: string) {
@@ -77,6 +87,26 @@ describe('VentaPrismaRepository.registrarConBoleto (folio atomico)', () => {
     });
     expect(venta.id).toBe('venta-1');
     expect(boleto.folio).toBe('RV2026-007');
+  });
+
+  it('guarda el snapshot financiero de la venta dentro de la transaccion', async () => {
+    const { venta } = await repository.registrarConBoleto(datosVenta, 'hash');
+
+    expect(tx.venta.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        montoTotal: 500,
+        precioUnitarioAplicado: 250,
+        esCortesia: false,
+        motivoCortesia: null,
+      }),
+    });
+    expect(venta).toMatchObject({
+      montoTotal: 500,
+      precioUnitarioAplicado: 250,
+      descuentoAplicado: 0,
+      esCortesia: false,
+      motivoCortesia: null,
+    });
   });
 
   it('toma el numero del upsert atomico del contador, con el anio como parametro', async () => {
