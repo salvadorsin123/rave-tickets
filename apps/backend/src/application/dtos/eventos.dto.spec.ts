@@ -1,4 +1,5 @@
 import 'reflect-metadata';
+import { BadRequestException, ValidationPipe } from '@nestjs/common';
 import { plainToInstance } from 'class-transformer';
 import { validateSync } from 'class-validator';
 import { CrearEventoDto, EditarEventoDto } from './eventos.dto';
@@ -72,5 +73,38 @@ describe('eventos.dto: control de reingreso (V-16)', () => {
     it.each([-1, 1.5, 101, 'dos'])('rechaza maxReingresos = %p', (valor) => {
       expect(erroresDe(clase, { ...base, maxReingresos: valor })).toEqual(['maxReingresos']);
     });
+  });
+});
+
+// V-33: con @Type(() => Date), 0 y false llegaban como 1970-01-01 y true como 1970-01-01T00:00:00.001Z.
+// Mismas opciones que el ValidationPipe global de main.ts (con conversion implicita).
+describe('eventos.dto: fecha solo ISO 8601 (V-33)', () => {
+  const pipe = new ValidationPipe({
+    whitelist: true,
+    forbidNonWhitelisted: true,
+    transform: true,
+    transformOptions: { enableImplicitConversion: true },
+  });
+
+  describe.each([
+    ['CrearEventoDto', CrearEventoDto, { nombre: 'Evento' }],
+    ['EditarEventoDto', EditarEventoDto, {}],
+  ] as const)('%s', (_nombre, clase, base) => {
+    const validar = (fecha: unknown): Promise<{ fecha?: unknown }> =>
+      pipe.transform({ ...base, fecha }, { type: 'body', metatype: clase }) as Promise<{ fecha?: unknown }>;
+
+    it.each([0, false, true, 'no-fecha', '', 1768514400000, '2027-02-30T22:00:00Z', [], {}])(
+      'rechaza fecha = %p con 400',
+      async (fecha) => {
+        await expect(validar(fecha)).rejects.toBeInstanceOf(BadRequestException);
+      },
+    );
+
+    it.each(['2027-01-15T22:00:00Z', '2027-01-15T22:00:00.000Z', '2027-01-15T16:00:00-06:00'])(
+      'acepta la fecha ISO %p tal cual',
+      async (fecha) => {
+        expect((await validar(fecha)).fecha).toBe(fecha);
+      },
+    );
   });
 });

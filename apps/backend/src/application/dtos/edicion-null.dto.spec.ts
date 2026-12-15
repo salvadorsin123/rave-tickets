@@ -35,7 +35,7 @@ describe('EditarEventoDto: null en el PATCH', () => {
     await expect(validarCuerpo(EditarEventoDto, {})).resolves.toBeInstanceOf(EditarEventoDto);
     const dto = await validarCuerpo(EditarEventoDto, { nombre: 'Evento', fecha: '2027-01-15T22:00:00Z' });
     expect(dto.nombre).toBe('Evento');
-    expect(dto.fecha).toEqual(new Date('2027-01-15T22:00:00Z'));
+    expect(dto.fecha).toBe('2027-01-15T22:00:00Z');
   });
 });
 

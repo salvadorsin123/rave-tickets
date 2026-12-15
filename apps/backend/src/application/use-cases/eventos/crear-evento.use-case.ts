@@ -11,7 +11,7 @@ export class CrearEventoUseCase {
     return this.eventoRepository.create({
       nombre: dto.nombre,
       descripcion: dto.descripcion ?? null,
-      fecha: dto.fecha,
+      fecha: new Date(dto.fecha),
       lugar: dto.lugar ?? null,
       logoUrl: dto.logoUrl ?? null,
       imagenFondoUrl: dto.imagenFondoUrl ?? null,

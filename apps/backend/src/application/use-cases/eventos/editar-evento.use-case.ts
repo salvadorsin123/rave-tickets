@@ -31,7 +31,7 @@ export class EditarEventoUseCase {
 
     if (dto.nombre !== undefined) evento.nombre = dto.nombre;
     if (dto.descripcion !== undefined) evento.descripcion = dto.descripcion;
-    if (dto.fecha !== undefined) evento.fecha = dto.fecha;
+    if (dto.fecha !== undefined) evento.fecha = new Date(dto.fecha);
     if (dto.lugar !== undefined) evento.lugar = dto.lugar;
     if (dto.logoUrl !== undefined) evento.logoUrl = dto.logoUrl;
     if (dto.imagenFondoUrl !== undefined) evento.imagenFondoUrl = dto.imagenFondoUrl;

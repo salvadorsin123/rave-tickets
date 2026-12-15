@@ -1,10 +1,10 @@
-import { Transform, TransformFnParams, Type } from 'class-transformer';
+import { Transform, TransformFnParams } from 'class-transformer';
 import { MONTO_MAXIMO } from '@domain/entities/evento.entity';
 import {
   IsArray,
   IsBoolean,
-  IsDate,
   IsInt,
+  IsISO8601,
   IsNumber,
   IsOptional,
   IsString,
@@ -37,6 +37,10 @@ const MAX_REINGRESOS = 100;
 // Devolver el valor crudo del JSON hace que @IsBoolean/@IsNumber solo acepten valores reales.
 const VALOR_CRUDO = ({ obj, key }: TransformFnParams): unknown => obj[key];
 
+// Con @Type(() => Date), 0 y false llegaban como new Date(0) (1970-01-01) y pasaban @IsDate (V-33).
+// Se valida el valor crudo como texto ISO 8601 y los casos de uso lo convierten a Date.
+const FECHA_ISO = { strict: true } as const;
+
 export class CrearEventoDto {
   @IsString()
   @MinLength(2)
@@ -48,9 +52,10 @@ export class CrearEventoDto {
   @MaxLength(1000)
   descripcion?: string;
 
-  @Type(() => Date)
-  @IsDate()
-  fecha!: Date;
+  /** ISO 8601 (p. ej. "2027-01-15T22:00:00.000Z"); el caso de uso lo convierte a Date. */
+  @Transform(VALOR_CRUDO)
+  @IsISO8601(FECHA_ISO)
+  fecha!: string;
 
   @IsOptional()
   @IsString()
@@ -105,9 +110,9 @@ export class EditarEventoDto {
   descripcion?: string;
 
   @ValidateIf((_dto, valor) => valor !== undefined)
-  @Type(() => Date)
-  @IsDate()
-  fecha?: Date;
+  @Transform(VALOR_CRUDO)
+  @IsISO8601(FECHA_ISO)
+  fecha?: string;
 
   @IsOptional()
   @IsString()

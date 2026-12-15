@@ -79,6 +79,15 @@ describe('EditarEventoUseCase (bitacora del cambio de precio)', () => {
     expect(eventoRepository.update).toHaveBeenCalledTimes(2);
   });
 
+  it('convierte la fecha ISO del DTO a Date antes de guardar (V-33)', async () => {
+    const evento = await useCase.execute('evento-1', { fecha: '2027-01-15T22:00:00Z' }, CONTEXTO);
+
+    expect(evento.fecha).toEqual(new Date('2027-01-15T22:00:00Z'));
+    expect(eventoRepository.update).toHaveBeenCalledWith(
+      expect.objectContaining({ fecha: expect.any(Date) }),
+    );
+  });
+
   it('404 si el evento no existe, sin tocar la bitacora', async () => {
     eventoRepository.findById.mockResolvedValue(null);
 
