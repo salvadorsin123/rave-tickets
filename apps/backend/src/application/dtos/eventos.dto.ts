@@ -4,7 +4,6 @@ import {
   IsArray,
   IsBoolean,
   IsInt,
-  IsISO8601,
   IsNumber,
   IsOptional,
   IsString,
@@ -14,6 +13,7 @@ import {
   MaxLength,
   Min,
   MinLength,
+  ValidateBy,
   ValidateIf,
 } from 'class-validator';
 
@@ -38,8 +38,34 @@ const MAX_REINGRESOS = 100;
 const VALOR_CRUDO = ({ obj, key }: TransformFnParams): unknown => obj[key];
 
 // Con @Type(() => Date), 0 y false llegaban como new Date(0) (1970-01-01) y pasaban @IsDate (V-33).
-// Se valida el valor crudo como texto ISO 8601 y los casos de uso lo convierten a Date.
-const FECHA_ISO = { strict: true } as const;
+// Se valida el valor crudo como fecha RFC 3339 con zona obligatoria y los casos de uso lo convierten
+// a Date. @IsISO8601 no basta: acepta formatos que new Date() no entiende ("2027-W01-1", "2027-015",
+// "20270115", fracciones de hora) y daba Invalid Date -> 500, y otros que interpreta mal (anios con
+// signo, sin "T" o sin zona, que dependen de la hora del servidor).
+const FECHA_RFC3339 = /^(\d{4})-(\d{2})-(\d{2})T\d{2}:\d{2}(:\d{2}(\.\d{1,3})?)?(Z|[+-]\d{2}:\d{2})$/;
+
+export function esFechaRfc3339(valor: unknown): boolean {
+  if (typeof valor !== 'string') return false;
+  const partes = FECHA_RFC3339.exec(valor);
+  if (!partes || Number.isNaN(Date.parse(valor))) return false;
+  // Date.parse corre el 30 de febrero al 2 de marzo: el dia tiene que existir en el calendario.
+  const [anio, mes, dia] = [Number(partes[1]), Number(partes[2]), Number(partes[3])];
+  const calendario = new Date(Date.UTC(anio, mes - 1, dia));
+  return (
+    calendario.getUTCFullYear() === anio &&
+    calendario.getUTCMonth() === mes - 1 &&
+    calendario.getUTCDate() === dia
+  );
+}
+
+const EsFechaRfc3339 = (): PropertyDecorator =>
+  ValidateBy({
+    name: 'esFechaRfc3339',
+    validator: {
+      validate: esFechaRfc3339,
+      defaultMessage: () => 'fecha debe ser ISO 8601 con zona, p. ej. "2027-01-15T22:00:00Z"',
+    },
+  });
 
 export class CrearEventoDto {
   @IsString()
@@ -52,9 +78,9 @@ export class CrearEventoDto {
   @MaxLength(1000)
   descripcion?: string;
 
-  /** ISO 8601 (p. ej. "2027-01-15T22:00:00.000Z"); el caso de uso lo convierte a Date. */
+  /** RFC 3339 con zona (p. ej. "2027-01-15T22:00:00.000Z"); el caso de uso lo convierte a Date. */
   @Transform(VALOR_CRUDO)
-  @IsISO8601(FECHA_ISO)
+  @EsFechaRfc3339()
   fecha!: string;
 
   @IsOptional()
@@ -111,7 +137,7 @@ export class EditarEventoDto {
 
   @ValidateIf((_dto, valor) => valor !== undefined)
   @Transform(VALOR_CRUDO)
-  @IsISO8601(FECHA_ISO)
+  @EsFechaRfc3339()
   fecha?: string;
 
   @IsOptional()

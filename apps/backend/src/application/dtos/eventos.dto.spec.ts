@@ -93,12 +93,33 @@ describe('eventos.dto: fecha solo ISO 8601 (V-33)', () => {
     const validar = (fecha: unknown): Promise<{ fecha?: unknown }> =>
       pipe.transform({ ...base, fecha }, { type: 'body', metatype: clase }) as Promise<{ fecha?: unknown }>;
 
-    it.each([0, false, true, 'no-fecha', '', 1768514400000, '2027-02-30T22:00:00Z', [], {}])(
-      'rechaza fecha = %p con 400',
-      async (fecha) => {
-        await expect(validar(fecha)).rejects.toBeInstanceOf(BadRequestException);
-      },
-    );
+    it.each([
+      0,
+      false,
+      true,
+      'no-fecha',
+      '',
+      1768514400000,
+      '2027-02-30T22:00:00Z',
+      [],
+      {},
+      // ISO 8601 que new Date() no entiende (Invalid Date -> 500 con @IsISO8601).
+      '2027-W01-1',
+      '2027-015',
+      '20270115',
+      '20270115T220000Z',
+      '2027-01-15T22,5',
+      // Formatos que new Date() interpreta mal o segun la zona del servidor.
+      '-2027-01-15',
+      '+2027-01-15',
+      '2027-01-15 22:00',
+      '2027-01-15',
+      '2027-01-15T22:00:00',
+      '2027-13-01T00:00:00Z',
+      '2027-01-15T25:00:00Z',
+    ])('rechaza fecha = %p con 400', async (fecha) => {
+      await expect(validar(fecha)).rejects.toBeInstanceOf(BadRequestException);
+    });
 
     it.each(['2027-01-15T22:00:00Z', '2027-01-15T22:00:00.000Z', '2027-01-15T16:00:00-06:00'])(
       'acepta la fecha ISO %p tal cual',
