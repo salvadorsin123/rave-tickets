@@ -10,12 +10,14 @@ import {
   Post,
   Put,
   Query,
+  Req,
   StreamableFile,
   UploadedFile,
   UseGuards,
   UseInterceptors,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
+import { Request } from 'express';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { IsEnum, IsOptional } from 'class-validator';
 import {
@@ -129,8 +131,16 @@ export class EventosController {
 
   @Roles(RolNombre.ADMIN)
   @Patch(':id')
-  async editar(@Param('id', ParseUUIDPipe) id: string, @Body() dto: EditarEventoDto): Promise<EventoEntity> {
-    return this.editarEventoUseCase.execute(id, dto);
+  async editar(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: EditarEventoDto,
+    @CurrentUser() usuario: TokenPayload,
+    @Req() req: Request,
+  ): Promise<EventoEntity> {
+    return this.editarEventoUseCase.execute(id, dto, {
+      ejecutadoPorId: usuario.sub,
+      ipAddress: req.ip ?? null,
+    });
   }
 
   @Roles(RolNombre.ADMIN)

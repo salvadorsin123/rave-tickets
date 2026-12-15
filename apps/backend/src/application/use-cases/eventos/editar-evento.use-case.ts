@@ -1,17 +1,27 @@
 import { Inject, Injectable, NotFoundException } from '@nestjs/common';
-import { EVENTO_REPOSITORY, EventoRepositoryPort } from '@application/ports/repositories.port';
+import {
+  BITACORA_REPOSITORY,
+  BitacoraRepositoryPort,
+  ContextoAccion,
+  EVENTO_REPOSITORY,
+  EventoRepositoryPort,
+} from '@application/ports/repositories.port';
 import { EditarEventoDto } from '@application/dtos/eventos.dto';
 import { EventoEntity } from '@domain/entities/evento.entity';
 
 @Injectable()
 export class EditarEventoUseCase {
-  constructor(@Inject(EVENTO_REPOSITORY) private readonly eventoRepository: EventoRepositoryPort) {}
+  constructor(
+    @Inject(EVENTO_REPOSITORY) private readonly eventoRepository: EventoRepositoryPort,
+    @Inject(BITACORA_REPOSITORY) private readonly bitacoraRepository: BitacoraRepositoryPort,
+  ) {}
 
-  async execute(eventoId: string, dto: EditarEventoDto): Promise<EventoEntity> {
+  async execute(eventoId: string, dto: EditarEventoDto, contexto: ContextoAccion): Promise<EventoEntity> {
     const evento = await this.eventoRepository.findById(eventoId);
     if (!evento) {
       throw new NotFoundException('Evento no encontrado');
     }
+    const precioAnterior = evento.precioBase;
 
     if (dto.nombre !== undefined) evento.nombre = dto.nombre;
     if (dto.descripcion !== undefined) evento.descripcion = dto.descripcion;
@@ -25,6 +35,25 @@ export class EditarEventoUseCase {
     if (dto.maxReingresos !== undefined) evento.maxReingresos = dto.maxReingresos;
     evento.updatedAt = new Date();
 
-    return this.eventoRepository.update(evento);
+    const actualizado = await this.eventoRepository.update(evento);
+
+    // El precio fija lo que se cobra en cada venta (V-10): bajarlo, vender y restaurarlo no
+    // debe quedar solo como un "PATCH /eventos/:id" generico sin valores (V-28).
+    if (evento.precioBase !== precioAnterior) {
+      await this.bitacoraRepository.registrar({
+        usuarioId: contexto.ejecutadoPorId,
+        accion: 'EVENTO_PRECIO_CAMBIADO',
+        entidadAfectada: 'Evento',
+        entidadId: evento.id,
+        detalles: `precioBase: ${precioATexto(precioAnterior)} -> ${precioATexto(evento.precioBase)}`,
+        ipAddress: contexto.ipAddress,
+      });
+    }
+
+    return actualizado;
   }
+}
+
+function precioATexto(precio: number | null): string {
+  return precio === null ? 'sin precio' : String(precio);
 }
