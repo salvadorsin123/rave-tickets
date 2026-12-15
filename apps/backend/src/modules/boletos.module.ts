@@ -6,6 +6,7 @@ import { ReembolsarBoletoUseCase } from '@application/use-cases/boletos/reembols
 import { BloquearFraudeBoletoUseCase } from '@application/use-cases/boletos/bloquear-fraude-boleto.use-case';
 import { ObtenerPdfBoletoUseCase } from '@application/use-cases/boletos/obtener-pdf-boleto.use-case';
 import { GenerarBoletoUseCase } from '@application/use-cases/boletos/generar-boleto.use-case';
+import { RegenerarPdfBoletoUseCase } from '@application/use-cases/boletos/regenerar-pdf-boleto.use-case';
 
 @Module({
   controllers: [BoletosController],
@@ -16,6 +17,7 @@ import { GenerarBoletoUseCase } from '@application/use-cases/boletos/generar-bol
     BloquearFraudeBoletoUseCase,
     ObtenerPdfBoletoUseCase,
     GenerarBoletoUseCase,
+    RegenerarPdfBoletoUseCase,
   ],
   exports: [GenerarBoletoUseCase],
 })

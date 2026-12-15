@@ -61,6 +61,8 @@ export interface BoletoResponse {
 export interface VentaConBoleto {
   venta: VentaEntity;
   boleto: BoletoResponse;
+  /** La venta quedo registrada pero el PDF no se pudo generar: hay que regenerarlo. */
+  pdfPendiente: boolean;
 }
 
 export interface EscaneoEntity {

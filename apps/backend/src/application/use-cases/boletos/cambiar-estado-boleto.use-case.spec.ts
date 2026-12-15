@@ -59,6 +59,7 @@ describe.each(CASOS)('%s (concurrencia con escaneos)', (_nombre, estadoNuevo, ej
       findAll: jest.fn(),
       create: jest.fn(),
       asignarPdfUrl: jest.fn(),
+      rotarToken: jest.fn(),
       cambiarEstadoAtomico: jest.fn(),
       actualizarIngresoAtomico: jest.fn(),
     };

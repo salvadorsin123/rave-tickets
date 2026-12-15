@@ -74,6 +74,27 @@ describe('BoletoPrismaRepository (compare-and-swap)', () => {
     });
   });
 
+  it('rotarToken cambia el hash y borra pdfUrl en un solo UPDATE, solo si el boleto no es terminal', async () => {
+    await expect(repository.rotarToken('boleto-1', 'hash-nuevo')).resolves.toBe(true);
+
+    const { where, data } = updateMany.mock.calls[0][0];
+    expect(data).toEqual({ tokenValidacionHash: 'hash-nuevo', pdfUrl: null });
+    expect(where.id).toBe('boleto-1');
+    expect(where.estado.notIn).toEqual(
+      expect.arrayContaining([
+        EstadoBoleto.CANCELADO,
+        EstadoBoleto.REEMBOLSADO,
+        EstadoBoleto.BLOQUEADO_POR_FRAUDE,
+      ]),
+    );
+  });
+
+  it('rotarToken devuelve false si no actualizo ninguna fila', async () => {
+    updateMany.mockResolvedValue({ count: 0 });
+
+    await expect(repository.rotarToken('boleto-1', 'hash-nuevo')).resolves.toBe(false);
+  });
+
   it('cambiarEstadoAtomico devuelve false si el boleto cambio desde la lectura', async () => {
     updateMany.mockResolvedValue({ count: 0 });
 

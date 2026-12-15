@@ -9,6 +9,7 @@ import { PageSpinner, EmptyState } from '@/components/ui/Spinner';
 import { EstadoBoletoBadge } from '@/components/ui/Badge';
 import { RowMenu } from '@/components/ui/RowMenu';
 import { BloquearFraudeModal } from './BloquearFraudeModal';
+import { confirmarRegenerarPdf } from './regenerar-pdf';
 import { EstadoBoleto, ESTADO_BOLETO_LABEL } from '@/types/enums';
 import type { BoletoResponse } from '@/types/models';
 
@@ -52,6 +53,17 @@ export function BoletosView() {
       await apiClient.download(`boletos/${boleto.id}/pdf`, undefined, `${boleto.folio}.pdf`);
     } catch (error) {
       mostrar(error instanceof ApiError ? error.message : 'No se pudo descargar el PDF', 'error');
+    }
+  }
+
+  async function regenerarPdf(boleto: BoletoResponse) {
+    if (!confirmarRegenerarPdf(boleto.folio)) return;
+    try {
+      await apiClient.post(`boletos/${boleto.id}/regenerar-pdf`);
+      mostrar('PDF regenerado', 'success');
+      cargar();
+    } catch (error) {
+      mostrar(error instanceof ApiError ? error.message : 'No se pudo regenerar el PDF', 'error');
     }
   }
 
@@ -132,6 +144,11 @@ export function BoletosView() {
                     <RowMenu
                       actions={[
                         { label: 'Descargar PDF', onClick: () => descargarPdf(boleto), hidden: !boleto.pdfUrl },
+                        {
+                          label: 'Regenerar PDF',
+                          onClick: () => regenerarPdf(boleto),
+                          hidden: !!boleto.pdfUrl || ESTADOS_TERMINALES.has(boleto.estado),
+                        },
                         {
                           label: 'Cancelar',
                           onClick: () => cancelar(boleto),

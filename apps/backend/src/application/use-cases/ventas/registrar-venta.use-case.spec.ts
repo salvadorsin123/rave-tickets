@@ -141,6 +141,7 @@ describe('RegistrarVentaUseCase', () => {
     );
 
     expect(resultado.boleto).toBe(boletoConPdf);
+    expect(resultado.pdfPendiente).toBe(false);
     expect(ventaRepository.registrarConBoleto).toHaveBeenCalledTimes(1);
     const [datosVenta, tokenHash] = ventaRepository.registrarConBoleto.mock.calls[0];
     expect(datosVenta).toEqual({
@@ -162,6 +163,49 @@ describe('RegistrarVentaUseCase', () => {
     expect(ventaRepository.registrarConBoleto.mock.invocationCallOrder[0]).toBeLessThan(
       generarBoletoUseCase.execute.mock.invocationCallOrder[0],
     );
+  });
+
+  it('si falla el PDF, conserva la venta y devuelve el boleto con pdfPendiente (V-22)', async () => {
+    eventoRepository.findById.mockResolvedValue(crearEvento());
+    const venta = new VentaEntity('venta-1', 'evento-1', 'Juan Perez', null, 2, 500, 'admin-1', new Date());
+    const boletoCreado = crearBoleto(null);
+    ventaRepository.registrarConBoleto.mockResolvedValue({ venta, boleto: boletoCreado });
+    generarBoletoUseCase.execute.mockRejectedValue(new Error('The specified bucket does not exist'));
+
+    const resultado = await useCase.execute(
+      { eventoId: 'evento-1', nombreComprador: 'Juan Perez', cantidadPersonas: 2 },
+      'admin-1',
+      RolNombre.ADMIN,
+    );
+
+    // Sin excepcion: el controlador responde 201 y el admin no reintenta (no duplica la venta).
+    expect(resultado).toEqual({ venta, boleto: boletoCreado, pdfPendiente: true });
+    expect(resultado.boleto.pdfUrl).toBeNull();
+    expect(ventaRepository.registrarConBoleto).toHaveBeenCalledTimes(1);
+    expect(bitacoraRepository.registrar).toHaveBeenCalledWith({
+      usuarioId: 'admin-1',
+      accion: 'BOLETO_PDF_FALLIDO',
+      entidadAfectada: 'Boleto',
+      entidadId: 'boleto-1',
+      detalles: 'Folio RV2026-001. The specified bucket does not exist',
+      ipAddress: null,
+    });
+  });
+
+  it('si falla el PDF y tambien la bitacora, igual responde con la venta', async () => {
+    eventoRepository.findById.mockResolvedValue(crearEvento());
+    const venta = new VentaEntity('venta-1', 'evento-1', 'Juan Perez', null, 2, 500, 'admin-1', new Date());
+    ventaRepository.registrarConBoleto.mockResolvedValue({ venta, boleto: crearBoleto(null) });
+    generarBoletoUseCase.execute.mockRejectedValue(new Error('storage caido'));
+    bitacoraRepository.registrar.mockRejectedValue(new Error('bd caida'));
+
+    await expect(
+      useCase.execute(
+        { eventoId: 'evento-1', nombreComprador: 'Juan', cantidadPersonas: 2 },
+        'admin-1',
+        RolNombre.ADMIN,
+      ),
+    ).resolves.toMatchObject({ pdfPendiente: true });
   });
 
   it('si la transaccion venta+boleto falla, propaga el error y no genera PDF', async () => {
@@ -279,6 +323,16 @@ describe('RegistrarVentaUseCase', () => {
         detalles: 'Folio RV2026-001. Motivo: Prensa',
         ipAddress: null,
       });
+    });
+
+    it('si la bitacora de la cortesia falla, la venta ya confirmada igual responde (sin 500)', async () => {
+      eventoRepository.findById.mockResolvedValue(crearEvento(EstadoEvento.ACTIVO, 500));
+      bitacoraRepository.registrar.mockRejectedValue(new Error('bd caida'));
+
+      await expect(useCase.execute(cortesia, 'admin-1', RolNombre.ADMIN)).resolves.toMatchObject({
+        pdfPendiente: false,
+      });
+      expect(datosGuardados()).toMatchObject({ esCortesia: true, motivoCortesia: 'Prensa' });
     });
 
     it('permite la cortesia en un evento sin precio', async () => {

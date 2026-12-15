@@ -57,6 +57,16 @@ export class BoletoPrismaRepository implements BoletoRepositoryPort {
     await this.prisma.boleto.update({ where: { id: boletoId }, data: { pdfUrl } });
   }
 
+  async rotarToken(boletoId: string, nuevoTokenValidacionHash: string): Promise<boolean> {
+    // El filtro por estado va en el mismo UPDATE: una cancelacion simultanea no puede
+    // colarse entre la comprobacion y la rotacion.
+    const resultado = await this.prisma.boleto.updateMany({
+      where: { id: boletoId, estado: { notIn: [...ESTADOS_TERMINALES] } },
+      data: { tokenValidacionHash: nuevoTokenValidacionHash, pdfUrl: null },
+    });
+    return resultado.count === 1;
+  }
+
   async cambiarEstadoAtomico(
     boletoId: string,
     estadoEsperado: EstadoBoleto,

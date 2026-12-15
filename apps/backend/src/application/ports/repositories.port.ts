@@ -124,6 +124,12 @@ export interface BoletoRepositoryPort {
   create(data: CrearBoletoData): Promise<BoletoEntity>;
   asignarPdfUrl(boletoId: string, pdfUrl: string): Promise<void>;
   /**
+   * Sustituye el hash del token (el QR anterior deja de valer) y borra pdfUrl, en una sola
+   * escritura y solo si el boleto no esta cancelado, reembolsado ni bloqueado. Devuelve
+   * false si no actualizo nada (boleto inexistente o en estado terminal).
+   */
+  rotarToken(boletoId: string, nuevoTokenValidacionHash: string): Promise<boolean>;
+  /**
    * Compare-and-swap para cancelar, reembolsar o bloquear: solo cambia el estado si el
    * boleto sigue con el `estadoEsperado` y las `personasIngresadasEsperadas` que leyo el
    * llamador. Nunca escribe personasIngresadas, asi que no puede borrar un ingreso

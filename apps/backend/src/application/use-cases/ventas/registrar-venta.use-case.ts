@@ -1,4 +1,4 @@
-import { ForbiddenException, Inject, Injectable, NotFoundException } from '@nestjs/common';
+import { ForbiddenException, Inject, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import {
   BITACORA_REPOSITORY,
   BitacoraRepositoryPort,
@@ -17,6 +17,8 @@ import { TokenValidacion } from '@domain/value-objects/token-validacion.vo';
 export interface VentaConBoleto {
   venta: VentaEntity;
   boleto: BoletoEntity;
+  /** true si la venta y el boleto quedaron guardados pero el PDF no: hay que regenerarlo. */
+  pdfPendiente: boolean;
 }
 
 // Hoy todo /ventas ya exige admin, pero la regla de quien regala boletos no debe depender
@@ -26,6 +28,8 @@ const ROLES_CORTESIA: string[] = [RolNombre.ADMIN, RolNombre.SUPER_ADMIN];
 /** UC-06: registra la venta y dispara automaticamente UC-29 (generar boleto). */
 @Injectable()
 export class RegistrarVentaUseCase {
+  private readonly logger = new Logger(RegistrarVentaUseCase.name);
+
   constructor(
     @Inject(EVENTO_REPOSITORY) private readonly eventoRepository: EventoRepositoryPort,
     @Inject(VENTA_REPOSITORY) private readonly ventaRepository: VentaRepositoryPort,
@@ -50,8 +54,7 @@ export class RegistrarVentaUseCase {
     const montoTotal = esCortesia ? 0 : evento.calcularMontoVenta(dto.cantidadPersonas);
 
     // Venta y boleto (con su folio) se crean en una sola transaccion: si algo falla no queda
-    // una venta cobrada sin boleto. El PDF se genera despues del commit; si falla, el boleto
-    // ya existe y es valido.
+    // una venta cobrada sin boleto. El PDF se genera despues del commit.
     const token = TokenValidacion.generar();
     const { venta, boleto: boletoCreado } = await this.ventaRepository.registrarConBoleto(
       {
@@ -68,22 +71,49 @@ export class RegistrarVentaUseCase {
       token.hash,
     );
 
-    // Todo boleto emitido sin cobro queda en bitacora con quien lo emitio y por que.
+    // Todo boleto emitido sin cobro queda en bitacora con quien lo emitio y por que. La venta
+    // ya esta confirmada (y guarda esCortesia, motivo y registradoPorId): si la bitacora falla
+    // no se responde 500, que empujaria a reintentar y duplicar la venta.
     if (montoTotal === 0) {
-      await this.bitacoraRepository.registrar({
-        usuarioId: registradoPorId,
-        accion: esCortesia ? 'VENTA_CORTESIA' : 'VENTA_MONTO_CERO',
-        entidadAfectada: 'Venta',
-        entidadId: venta.id,
-        detalles: esCortesia
-          ? `Folio ${boletoCreado.folio}. Motivo: ${venta.motivoCortesia}`
-          : `Folio ${boletoCreado.folio}. El evento tiene precioBase = 0`,
-        ipAddress: null,
-      });
+      await this.bitacoraRepository
+        .registrar({
+          usuarioId: registradoPorId,
+          accion: esCortesia ? 'VENTA_CORTESIA' : 'VENTA_MONTO_CERO',
+          entidadAfectada: 'Venta',
+          entidadId: venta.id,
+          detalles: esCortesia
+            ? `Folio ${boletoCreado.folio}. Motivo: ${venta.motivoCortesia}`
+            : `Folio ${boletoCreado.folio}. El evento tiene precioBase = 0`,
+          ipAddress: null,
+        })
+        .catch((error: unknown) =>
+          this.logger.error(`No se pudo registrar en bitacora la venta sin cobro ${venta.id}`, error),
+        );
     }
 
-    const boleto = await this.generarBoletoUseCase.execute(venta, boletoCreado, token.valorPlano);
-
-    return { venta, boleto };
+    try {
+      const boleto = await this.generarBoletoUseCase.execute(venta, boletoCreado, token.valorPlano);
+      return { venta, boleto, pdfPendiente: false };
+    } catch (error) {
+      // La venta ya esta confirmada y el boleto es valido: responder 500 empujaba a reintentar
+      // y duplicar la venta. Se devuelve el boleto sin PDF para que se regenere desde
+      // POST /boletos/:id/regenerar-pdf.
+      const mensaje = error instanceof Error ? error.message : String(error);
+      this.logger.error(
+        `Venta ${venta.id} registrada pero fallo el PDF del boleto ${boletoCreado.folio}: ${mensaje}`,
+        error instanceof Error ? error.stack : undefined,
+      );
+      await this.bitacoraRepository
+        .registrar({
+          usuarioId: registradoPorId,
+          accion: 'BOLETO_PDF_FALLIDO',
+          entidadAfectada: 'Boleto',
+          entidadId: boletoCreado.id,
+          detalles: `Folio ${boletoCreado.folio}. ${mensaje}`,
+          ipAddress: null,
+        })
+        .catch(() => undefined);
+      return { venta, boleto: boletoCreado, pdfPendiente: true };
+    }
   }
 }

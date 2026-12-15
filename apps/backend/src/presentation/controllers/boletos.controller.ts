@@ -5,6 +5,7 @@ import {
   Param,
   ParseUUIDPipe,
   Patch,
+  Post,
   Query,
   Req,
   StreamableFile,
@@ -18,6 +19,7 @@ import { CancelarBoletoUseCase } from '@application/use-cases/boletos/cancelar-b
 import { ReembolsarBoletoUseCase } from '@application/use-cases/boletos/reembolsar-boleto.use-case';
 import { BloquearFraudeBoletoUseCase } from '@application/use-cases/boletos/bloquear-fraude-boleto.use-case';
 import { ObtenerPdfBoletoUseCase } from '@application/use-cases/boletos/obtener-pdf-boleto.use-case';
+import { RegenerarPdfBoletoUseCase } from '@application/use-cases/boletos/regenerar-pdf-boleto.use-case';
 import { BoletoEntity } from '@domain/entities/boleto.entity';
 import { RolNombre } from '@domain/enums/rol.enum';
 import { JwtAuthGuard } from '@presentation/guards/jwt-auth.guard';
@@ -63,6 +65,7 @@ export class BoletosController {
     private readonly reembolsarBoletoUseCase: ReembolsarBoletoUseCase,
     private readonly bloquearFraudeBoletoUseCase: BloquearFraudeBoletoUseCase,
     private readonly obtenerPdfBoletoUseCase: ObtenerPdfBoletoUseCase,
+    private readonly regenerarPdfBoletoUseCase: RegenerarPdfBoletoUseCase,
   ) {}
 
   @Get()
@@ -78,6 +81,17 @@ export class BoletosController {
       type: 'application/pdf',
       disposition: `attachment; filename="${nombreArchivo}"`,
     });
+  }
+
+  /** Emite un token nuevo (el QR anterior deja de valer) y rehace el PDF del boleto. */
+  @Post(':id/regenerar-pdf')
+  @SinAuditoriaGenerica()
+  async regenerarPdf(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() usuario: TokenPayload,
+  ): Promise<BoletoResponse> {
+    const boleto = await this.regenerarPdfBoletoUseCase.execute(id, usuario.sub);
+    return aBoletoResponse(boleto);
   }
 
   @Patch(':id/cancelar')
