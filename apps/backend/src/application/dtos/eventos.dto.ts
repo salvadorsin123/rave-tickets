@@ -14,6 +14,7 @@ import {
   MaxLength,
   Min,
   MinLength,
+  ValidateIf,
 } from 'class-validator';
 
 // Solo las claves que generan los use-cases de subida (prefijo + randomUUID + extension de
@@ -91,7 +92,8 @@ export class CrearEventoDto {
 }
 
 export class EditarEventoDto {
-  @IsOptional()
+  // Omitible pero no null: @IsOptional deja pasar null y la columna es NOT NULL (500 en Prisma).
+  @ValidateIf((_dto, valor) => valor !== undefined)
   @IsString()
   @MinLength(2)
   @MaxLength(150)
@@ -102,7 +104,7 @@ export class EditarEventoDto {
   @MaxLength(1000)
   descripcion?: string;
 
-  @IsOptional()
+  @ValidateIf((_dto, valor) => valor !== undefined)
   @Type(() => Date)
   @IsDate()
   fecha?: Date;

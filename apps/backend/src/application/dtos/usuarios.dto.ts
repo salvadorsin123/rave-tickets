@@ -1,4 +1,4 @@
-import { IsEmail, IsEnum, IsOptional, IsString, MaxLength, MinLength } from 'class-validator';
+import { IsEmail, IsEnum, IsString, MaxLength, MinLength, ValidateIf } from 'class-validator';
 import { RolNombre } from '@domain/enums/rol.enum';
 import { EMAIL_ASCII, NormalizarEmail } from './email.transform';
 
@@ -33,13 +33,14 @@ export class CrearAdminDto {
 }
 
 export class EditarUsuarioDto {
-  @IsOptional()
+  // Omitible pero no null: @IsOptional deja pasar null y la columna es NOT NULL (500 en Prisma).
+  @ValidateIf((_dto, valor) => valor !== undefined)
   @IsString()
   @MinLength(2)
   @MaxLength(150)
   nombre?: string;
 
-  @IsOptional()
+  @ValidateIf((_dto, valor) => valor !== undefined)
   @NormalizarEmail()
   @IsEmail(EMAIL_ASCII)
   email?: string;
