@@ -49,6 +49,7 @@ function repoEventos(...eventos: EventoEntity[]): jest.Mocked<EventoRepositoryPo
     findAll: jest.fn().mockResolvedValue(eventos),
     create: jest.fn(async (data) => eventoDe(data.creadoPorId)),
     update: jest.fn(async (evento: EventoEntity) => evento),
+    cambiarEstado: jest.fn().mockResolvedValue(true),
   };
 }
 
@@ -150,14 +151,14 @@ describe('casos de uso de eventos con propiedad (S0)', () => {
       await expect(new CerrarEventoUseCase(eventos).execute('evento-b', CREADOR_A)).rejects.toBeInstanceOf(
         ForbiddenException,
       );
-      expect(eventos.update).not.toHaveBeenCalled();
+      expect(eventos.cambiarEstado).not.toHaveBeenCalled();
       expect(ajeno.estado).toBe(EstadoEvento.ACTIVO);
     });
 
     it('el admin cierra el evento de cualquiera', async () => {
       await new CerrarEventoUseCase(eventos).execute('evento-b', ADMIN);
 
-      expect(eventos.update).toHaveBeenCalledTimes(1);
+      expect(eventos.cambiarEstado).toHaveBeenCalledTimes(1);
     });
   });
 

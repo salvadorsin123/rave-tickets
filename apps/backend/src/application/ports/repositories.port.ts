@@ -58,7 +58,13 @@ export interface EventoRepositoryPort {
   findById(id: string): Promise<EventoEntity | null>;
   findAll(filtro?: FiltroEventos): Promise<EventoEntity[]>;
   create(data: CrearEventoData): Promise<EventoEntity>;
+  /** Guarda solo los campos editables; nunca el estado (ese va por `cambiarEstado`). */
   update(evento: EventoEntity): Promise<EventoEntity>;
+  /**
+   * Compare-and-swap: pasa el evento a `nuevo` solo si sigue en `esperado`. Devuelve false si
+   * otro cambio concurrente ya lo movio (o el evento no existe).
+   */
+  cambiarEstado(eventoId: string, esperado: EstadoEvento, nuevo: EstadoEvento): Promise<boolean>;
 }
 
 /**

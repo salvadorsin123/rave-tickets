@@ -112,6 +112,7 @@ describe('ValidarSalidaUseCase', () => {
       findAll: jest.fn(),
       create: jest.fn(),
       update: jest.fn(),
+      cambiarEstado: jest.fn(),
     };
     eventoEscaneadorRepository = {
       findEscaneadorIds: jest.fn(),

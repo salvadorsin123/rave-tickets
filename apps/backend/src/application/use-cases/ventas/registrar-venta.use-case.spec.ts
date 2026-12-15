@@ -81,7 +81,13 @@ describe('RegistrarVentaUseCase', () => {
   let useCase: RegistrarVentaUseCase;
 
   beforeEach(() => {
-    eventoRepository = { findById: jest.fn(), findAll: jest.fn(), create: jest.fn(), update: jest.fn() };
+    eventoRepository = {
+      findById: jest.fn(),
+      findAll: jest.fn(),
+      create: jest.fn(),
+      update: jest.fn(),
+      cambiarEstado: jest.fn(),
+    };
     ventaRepository = {
       findById: jest.fn(),
       findAll: jest.fn(),

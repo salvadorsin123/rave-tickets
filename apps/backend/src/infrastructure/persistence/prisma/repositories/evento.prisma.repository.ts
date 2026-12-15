@@ -42,6 +42,8 @@ export class EventoPrismaRepository implements EventoRepositoryPort {
   }
 
   async update(evento: EventoEntity): Promise<EventoEntity> {
+    // Sin `estado`: escribir el estado leido antes de editar reabriria un evento cerrado en
+    // paralelo. Los cambios de estado van solo por cambiarEstado (CAS).
     const row = await this.prisma.evento.update({
       where: { id: evento.id },
       data: {
@@ -54,10 +56,18 @@ export class EventoPrismaRepository implements EventoRepositoryPort {
         precioBase: evento.precioBase,
         permiteReingreso: evento.permiteReingreso,
         maxReingresos: evento.maxReingresos,
-        estado: evento.estado,
       },
     });
     return this.toDomain(row);
+  }
+
+  async cambiarEstado(eventoId: string, esperado: EstadoEvento, nuevo: EstadoEvento): Promise<boolean> {
+    // El estado esperado va en el mismo UPDATE: dos cambios simultaneos no pueden aplicarse ambos.
+    const resultado = await this.prisma.evento.updateMany({
+      where: { id: eventoId, estado: esperado },
+      data: { estado: nuevo },
+    });
+    return resultado.count === 1;
   }
 
   private toDomain(row: EventoRow): EventoEntity {

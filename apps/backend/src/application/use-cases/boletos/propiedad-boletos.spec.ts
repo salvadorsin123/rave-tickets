@@ -68,6 +68,7 @@ describe('Boletos con propiedad del evento', () => {
       findAll: jest.fn(),
       create: jest.fn(),
       update: jest.fn(),
+      cambiarEstado: jest.fn(),
     };
     storage = { guardarArchivo: jest.fn(), obtenerArchivo: jest.fn().mockResolvedValue(Buffer.from('%PDF')) };
   });

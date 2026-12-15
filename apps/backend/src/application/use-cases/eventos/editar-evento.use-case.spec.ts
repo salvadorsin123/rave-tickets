@@ -36,6 +36,7 @@ describe('EditarEventoUseCase (bitacora del cambio de precio)', () => {
       findAll: jest.fn(),
       create: jest.fn(),
       update: jest.fn(async (evento: EventoEntity) => evento),
+      cambiarEstado: jest.fn(),
     };
     bitacoraRepository = { registrar: jest.fn().mockResolvedValue(undefined), findAll: jest.fn() };
     useCase = new EditarEventoUseCase(eventoRepository, bitacoraRepository);
@@ -110,6 +111,7 @@ describe('EditarEventoUseCase (propiedad del evento)', () => {
       findAll: jest.fn(),
       create: jest.fn(),
       update: jest.fn(async (evento: EventoEntity) => evento),
+      cambiarEstado: jest.fn(),
     };
     bitacoraRepository = { registrar: jest.fn().mockResolvedValue(undefined), findAll: jest.fn() };
     useCase = new EditarEventoUseCase(eventoRepository, bitacoraRepository);

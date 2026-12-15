@@ -33,6 +33,7 @@ describe('ConsultarMisEventosUseCase', () => {
       findAll: jest.fn().mockResolvedValue(activos),
       create: jest.fn(),
       update: jest.fn(),
+      cambiarEstado: jest.fn(),
     };
     asignaciones = {
       findEscaneadorIds: jest.fn(),

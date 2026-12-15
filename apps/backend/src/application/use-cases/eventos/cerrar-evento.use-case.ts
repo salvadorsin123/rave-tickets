@@ -1,4 +1,4 @@
-import { Inject, Injectable, NotFoundException } from '@nestjs/common';
+import { ConflictException, Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { EVENTO_REPOSITORY, EventoRepositoryPort } from '@application/ports/repositories.port';
 import { EventoEntity } from '@domain/entities/evento.entity';
 import { Actor, asegurarPropietario } from './politica-propiedad';
@@ -14,7 +14,14 @@ export class CerrarEventoUseCase {
     }
     asegurarPropietario(evento, actor);
 
+    const estadoAnterior = evento.estado;
     evento.cerrar();
-    return this.eventoRepository.update(evento);
+    // CAS: solo cierra si nadie cambio el estado desde la lectura. Ya no se reescribe la fila
+    // entera, asi que una edicion simultanea tampoco puede reabrirlo.
+    const cerrado = await this.eventoRepository.cambiarEstado(evento.id, estadoAnterior, evento.estado);
+    if (!cerrado) {
+      throw new ConflictException('El evento ya esta cerrado');
+    }
+    return (await this.eventoRepository.findById(evento.id)) ?? evento;
   }
 }
