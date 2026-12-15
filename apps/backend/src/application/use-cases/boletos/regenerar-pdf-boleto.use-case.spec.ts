@@ -200,13 +200,13 @@ describe('RegenerarPdfBoletoUseCase (V-22)', () => {
       generarReal,
     );
 
-    const regeneracionA = useCase.execute('boleto-1', 'admin-1');
+    const regeneracionA = useCase.execute('boleto-1', 'admin-1', IP);
     const resultadoA = regeneracionA.then(
       () => 'ok',
       (e: unknown) => e,
     );
     await subidaAEnCurso;
-    await useCase.execute('boleto-1', 'admin-1');
+    await useCase.execute('boleto-1', 'admin-1', IP);
     liberarSubidaA();
     const finA = await resultadoA;
 
