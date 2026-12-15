@@ -42,6 +42,9 @@ export class RegistrarVentaDto {
 
   /** Boleto sin costo (prensa, staff, patrocinador...). Exige motivo y queda en bitacora. */
   @IsOptional()
+  // Valida el valor crudo del JSON: con enableImplicitConversion (main.ts) "false" llegaba
+  // como Boolean("false") === true y emitia una cortesia (V-27).
+  @Transform(({ obj, key }) => obj[key])
   @Equals(true, { message: 'esCortesia solo admite true; para una venta ordinaria omitalo' })
   esCortesia?: boolean;
 

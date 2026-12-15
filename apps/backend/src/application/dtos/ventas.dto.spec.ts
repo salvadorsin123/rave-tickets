@@ -71,3 +71,44 @@ describe.each([
     await expect(validarCuerpo(clase, { ...base, precioBase })).rejects.toBeInstanceOf(BadRequestException);
   });
 });
+
+// V-27: con enableImplicitConversion, Boolean("false") === true. Los booleanos deben validar
+// el valor crudo del JSON: solo true/false reales.
+const NO_BOOLEANOS = ['false', 'true', 1, 0, 'no'];
+
+describe('RegistrarVentaDto.esCortesia (booleano estricto)', () => {
+  const CORTESIA = { ...VENTA, motivoCortesia: 'Prensa' };
+
+  it('acepta true real', async () => {
+    const dto = await validarCuerpo(RegistrarVentaDto, { ...CORTESIA, esCortesia: true });
+    expect(dto.esCortesia).toBe(true);
+  });
+
+  it('rechaza false real con 400 (solo admite true)', async () => {
+    await expect(validarCuerpo(RegistrarVentaDto, { ...CORTESIA, esCortesia: false })).rejects.toBeInstanceOf(
+      BadRequestException,
+    );
+  });
+
+  it.each(NO_BOOLEANOS)('rechaza %p con 400', async (esCortesia) => {
+    await expect(validarCuerpo(RegistrarVentaDto, { ...CORTESIA, esCortesia })).rejects.toBeInstanceOf(
+      BadRequestException,
+    );
+  });
+});
+
+describe.each([
+  ['CrearEventoDto', CrearEventoDto, { nombre: 'Evento', fecha: '2027-01-15T22:00:00Z' }],
+  ['EditarEventoDto', EditarEventoDto, {}],
+] as const)('%s.permiteReingreso (booleano estricto)', (_nombre, clase, base) => {
+  it.each([true, false])('acepta %p real', async (permiteReingreso) => {
+    const dto = await validarCuerpo(clase, { ...base, permiteReingreso });
+    expect(dto.permiteReingreso).toBe(permiteReingreso);
+  });
+
+  it.each(NO_BOOLEANOS)('rechaza %p con 400', async (permiteReingreso) => {
+    await expect(validarCuerpo(clase, { ...base, permiteReingreso })).rejects.toBeInstanceOf(
+      BadRequestException,
+    );
+  });
+});

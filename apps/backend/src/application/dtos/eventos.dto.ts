@@ -1,4 +1,4 @@
-import { Type } from 'class-transformer';
+import { Transform, TransformFnParams, Type } from 'class-transformer';
 import { MONTO_MAXIMO } from '@domain/entities/evento.entity';
 import {
   IsArray,
@@ -30,6 +30,11 @@ const MENSAJE_FONDO = 'imagenFondoUrl debe ser la clave devuelta por POST /event
 
 // Tope de cordura para el limite de reingresos por boleto (V-16).
 const MAX_REINGRESOS = 100;
+
+// Con enableImplicitConversion (main.ts), "false" llegaba como Boolean("false") === true y
+// dejaba el reingreso activo (V-27). Devolver el valor crudo del JSON hace que @IsBoolean
+// solo acepte true/false reales.
+const VALOR_CRUDO = ({ obj, key }: TransformFnParams): unknown => obj[key];
 
 export class CrearEventoDto {
   @IsString()
@@ -71,6 +76,7 @@ export class CrearEventoDto {
   precioBase?: number;
 
   @IsOptional()
+  @Transform(VALOR_CRUDO)
   @IsBoolean()
   permiteReingreso?: boolean;
 
@@ -124,6 +130,7 @@ export class EditarEventoDto {
   precioBase?: number;
 
   @IsOptional()
+  @Transform(VALOR_CRUDO)
   @IsBoolean()
   permiteReingreso?: boolean;
 
