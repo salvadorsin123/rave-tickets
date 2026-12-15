@@ -29,7 +29,8 @@ import { CurrentUser } from '@presentation/decorators/current-user.decorator';
 import { SinAuditoriaGenerica } from '@presentation/decorators/sin-auditoria-generica.decorator';
 import { TokenPayload } from '@application/ports/infrastructure.port';
 
-interface BoletoResponse {
+/** Respuesta publica de un boleto: sin tokenValidacionHash. Tambien la usa POST /ventas. */
+export interface BoletoResponse {
   id: string;
   folio: string;
   ventaId: string;
@@ -40,7 +41,7 @@ interface BoletoResponse {
   pdfUrl: string | null;
 }
 
-function aBoletoResponse(boleto: BoletoEntity): BoletoResponse {
+export function aBoletoResponse(boleto: BoletoEntity): BoletoResponse {
   return {
     id: boleto.id,
     folio: boleto.folio,
@@ -89,8 +90,9 @@ export class BoletosController {
   async regenerarPdf(
     @Param('id', ParseUUIDPipe) id: string,
     @CurrentUser() usuario: TokenPayload,
+    @Req() req: Request,
   ): Promise<BoletoResponse> {
-    const boleto = await this.regenerarPdfBoletoUseCase.execute(id, usuario.sub);
+    const boleto = await this.regenerarPdfBoletoUseCase.execute(id, usuario.sub, req.ip ?? null);
     return aBoletoResponse(boleto);
   }
 

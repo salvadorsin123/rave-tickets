@@ -37,7 +37,12 @@ export class RegistrarVentaUseCase {
     private readonly generarBoletoUseCase: GenerarBoletoUseCase,
   ) {}
 
-  async execute(dto: RegistrarVentaDto, registradoPorId: string, rol: string): Promise<VentaConBoleto> {
+  async execute(
+    dto: RegistrarVentaDto,
+    registradoPorId: string,
+    rol: string,
+    ipAddress: string | null,
+  ): Promise<VentaConBoleto> {
     const esCortesia = dto.esCortesia === true;
     if (esCortesia && !ROLES_CORTESIA.includes(rol)) {
       throw new ForbiddenException('Solo un administrador puede emitir cortesias');
@@ -84,7 +89,7 @@ export class RegistrarVentaUseCase {
           detalles: esCortesia
             ? `Folio ${boletoCreado.folio}. Motivo: ${venta.motivoCortesia}`
             : `Folio ${boletoCreado.folio}. El evento tiene precioBase = 0`,
-          ipAddress: null,
+          ipAddress,
         })
         .catch((error: unknown) =>
           this.logger.error(`No se pudo registrar en bitacora la venta sin cobro ${venta.id}`, error),
@@ -110,7 +115,7 @@ export class RegistrarVentaUseCase {
           entidadAfectada: 'Boleto',
           entidadId: boletoCreado.id,
           detalles: `Folio ${boletoCreado.folio}. ${mensaje}`,
-          ipAddress: null,
+          ipAddress,
         })
         .catch(() => undefined);
       return { venta, boleto: boletoCreado, pdfPendiente: true };

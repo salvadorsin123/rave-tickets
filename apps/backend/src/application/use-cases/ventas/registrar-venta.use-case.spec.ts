@@ -16,6 +16,9 @@ import {
 } from '@application/ports/repositories.port';
 import { TokenValidacion } from '@domain/value-objects/token-validacion.vo';
 
+// IP real del cliente (req.ip); antes estas filas de bitacora quedaban con ipAddress null (V-29).
+const IP = '203.0.113.7';
+
 function crearEvento(
   estado: EstadoEvento = EstadoEvento.ACTIVO,
   precioBase: number | null = 500,
@@ -112,6 +115,7 @@ describe('RegistrarVentaUseCase', () => {
         { eventoId: 'no-existe', nombreComprador: 'Juan', cantidadPersonas: 1 },
         'admin-1',
         RolNombre.ADMIN,
+        IP,
       ),
     ).rejects.toBeInstanceOf(NotFoundException);
   });
@@ -124,6 +128,7 @@ describe('RegistrarVentaUseCase', () => {
         { eventoId: 'evento-1', nombreComprador: 'Juan', cantidadPersonas: 1 },
         'admin-1',
         RolNombre.ADMIN,
+        IP,
       ),
     ).rejects.toThrow('No se pueden registrar ventas en un evento cerrado');
     expect(ventaRepository.registrarConBoleto).not.toHaveBeenCalled();
@@ -138,6 +143,7 @@ describe('RegistrarVentaUseCase', () => {
       { eventoId: 'evento-1', nombreComprador: 'Juan Perez', cantidadPersonas: 2 },
       'admin-1',
       RolNombre.ADMIN,
+      IP,
     );
 
     expect(resultado.boleto).toBe(boletoConPdf);
@@ -176,6 +182,7 @@ describe('RegistrarVentaUseCase', () => {
       { eventoId: 'evento-1', nombreComprador: 'Juan Perez', cantidadPersonas: 2 },
       'admin-1',
       RolNombre.ADMIN,
+      IP,
     );
 
     // Sin excepcion: el controlador responde 201 y el admin no reintenta (no duplica la venta).
@@ -188,7 +195,7 @@ describe('RegistrarVentaUseCase', () => {
       entidadAfectada: 'Boleto',
       entidadId: 'boleto-1',
       detalles: 'Folio RV2026-001. The specified bucket does not exist',
-      ipAddress: null,
+      ipAddress: IP,
     });
   });
 
@@ -204,6 +211,7 @@ describe('RegistrarVentaUseCase', () => {
         { eventoId: 'evento-1', nombreComprador: 'Juan', cantidadPersonas: 2 },
         'admin-1',
         RolNombre.ADMIN,
+        IP,
       ),
     ).resolves.toMatchObject({ pdfPendiente: true });
   });
@@ -217,6 +225,7 @@ describe('RegistrarVentaUseCase', () => {
         { eventoId: 'evento-1', nombreComprador: 'Juan', cantidadPersonas: 1 },
         'admin-1',
         RolNombre.ADMIN,
+        IP,
       ),
     ).rejects.toThrow('folio duplicado');
     expect(generarBoletoUseCase.execute).not.toHaveBeenCalled();
@@ -230,6 +239,7 @@ describe('RegistrarVentaUseCase', () => {
         { eventoId: 'evento-1', nombreComprador: 'Juan', cantidadPersonas: 5 },
         'admin-1',
         RolNombre.ADMIN,
+        IP,
       );
 
       expect(datosGuardados()).toMatchObject({ montoTotal: 2500, precioUnitarioAplicado: 500 });
@@ -246,7 +256,7 @@ describe('RegistrarVentaUseCase', () => {
         montoTotal: 0.01,
       };
 
-      await useCase.execute(dtoConMonto, 'admin-1', RolNombre.ADMIN);
+      await useCase.execute(dtoConMonto, 'admin-1', RolNombre.ADMIN, IP);
 
       expect(datosGuardados().montoTotal).toBe(2500);
     });
@@ -258,6 +268,7 @@ describe('RegistrarVentaUseCase', () => {
         { eventoId: 'evento-1', nombreComprador: 'Juan', cantidadPersonas: 3 },
         'admin-1',
         RolNombre.ADMIN,
+        IP,
       );
 
       // En float, 19.99 * 3 = 59.970000000000006.
@@ -272,6 +283,7 @@ describe('RegistrarVentaUseCase', () => {
           { eventoId: 'evento-1', nombreComprador: 'Juan', cantidadPersonas: 2 },
           'admin-1',
           RolNombre.ADMIN,
+          IP,
         ),
       ).rejects.toBeInstanceOf(ReglaDeNegocioError);
       expect(ventaRepository.registrarConBoleto).not.toHaveBeenCalled();
@@ -285,6 +297,7 @@ describe('RegistrarVentaUseCase', () => {
           { eventoId: 'evento-1', nombreComprador: 'Juan', cantidadPersonas: 1 },
           'admin-1',
           RolNombre.ADMIN,
+          IP,
         ),
       ).rejects.toThrow(
         new ReglaDeNegocioError('El evento no tiene precio definido: solo se pueden emitir cortesias'),
@@ -305,7 +318,7 @@ describe('RegistrarVentaUseCase', () => {
     it('emite la cortesia con monto 0, guarda el snapshot y la registra en bitacora', async () => {
       eventoRepository.findById.mockResolvedValue(crearEvento(EstadoEvento.ACTIVO, 500));
 
-      const { venta } = await useCase.execute(cortesia, 'admin-1', RolNombre.ADMIN);
+      const { venta } = await useCase.execute(cortesia, 'admin-1', RolNombre.ADMIN, IP);
 
       expect(datosGuardados()).toMatchObject({
         montoTotal: 0,
@@ -321,7 +334,7 @@ describe('RegistrarVentaUseCase', () => {
         entidadAfectada: 'Venta',
         entidadId: 'venta-1',
         detalles: 'Folio RV2026-001. Motivo: Prensa',
-        ipAddress: null,
+        ipAddress: IP,
       });
     });
 
@@ -329,7 +342,7 @@ describe('RegistrarVentaUseCase', () => {
       eventoRepository.findById.mockResolvedValue(crearEvento(EstadoEvento.ACTIVO, 500));
       bitacoraRepository.registrar.mockRejectedValue(new Error('bd caida'));
 
-      await expect(useCase.execute(cortesia, 'admin-1', RolNombre.ADMIN)).resolves.toMatchObject({
+      await expect(useCase.execute(cortesia, 'admin-1', RolNombre.ADMIN, IP)).resolves.toMatchObject({
         pdfPendiente: false,
       });
       expect(datosGuardados()).toMatchObject({ esCortesia: true, motivoCortesia: 'Prensa' });
@@ -338,7 +351,7 @@ describe('RegistrarVentaUseCase', () => {
     it('permite la cortesia en un evento sin precio', async () => {
       eventoRepository.findById.mockResolvedValue(crearEvento(EstadoEvento.ACTIVO, null));
 
-      await useCase.execute(cortesia, 'admin-1', RolNombre.SUPER_ADMIN);
+      await useCase.execute(cortesia, 'admin-1', RolNombre.SUPER_ADMIN, IP);
 
       expect(datosGuardados()).toMatchObject({
         montoTotal: 0,
@@ -351,7 +364,7 @@ describe('RegistrarVentaUseCase', () => {
     it('solo un admin o super_admin puede emitir cortesias', async () => {
       eventoRepository.findById.mockResolvedValue(crearEvento());
 
-      await expect(useCase.execute(cortesia, 'esc-1', RolNombre.ESCANEADOR)).rejects.toBeInstanceOf(
+      await expect(useCase.execute(cortesia, 'esc-1', RolNombre.ESCANEADOR, IP)).rejects.toBeInstanceOf(
         ForbiddenException,
       );
       expect(ventaRepository.registrarConBoleto).not.toHaveBeenCalled();
@@ -364,11 +377,12 @@ describe('RegistrarVentaUseCase', () => {
         { eventoId: 'evento-1', nombreComprador: 'Juan', cantidadPersonas: 3 },
         'admin-1',
         RolNombre.ADMIN,
+        IP,
       );
 
       expect(datosGuardados()).toMatchObject({ montoTotal: 0, precioUnitarioAplicado: 0, esCortesia: false });
       expect(bitacoraRepository.registrar).toHaveBeenCalledWith(
-        expect.objectContaining({ accion: 'VENTA_MONTO_CERO', entidadId: 'venta-1' }),
+        expect.objectContaining({ accion: 'VENTA_MONTO_CERO', entidadId: 'venta-1', ipAddress: IP }),
       );
     });
   });

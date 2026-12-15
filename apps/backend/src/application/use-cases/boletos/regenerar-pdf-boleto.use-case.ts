@@ -28,7 +28,7 @@ export class RegenerarPdfBoletoUseCase {
     private readonly generarBoletoUseCase: GenerarBoletoUseCase,
   ) {}
 
-  async execute(boletoId: string, ejecutadoPorId: string): Promise<BoletoEntity> {
+  async execute(boletoId: string, ejecutadoPorId: string, ipAddress: string | null): Promise<BoletoEntity> {
     const boleto = await this.boletoRepository.findById(boletoId);
     if (!boleto) {
       throw new NotFoundException('Boleto no encontrado');
@@ -65,7 +65,7 @@ export class RegenerarPdfBoletoUseCase {
         entidadAfectada: 'Boleto',
         entidadId: boleto.id,
         detalles: `Folio ${boleto.folio}. Token rotado, PDF no generado: ${error instanceof Error ? error.message : String(error)}`,
-        ipAddress: null,
+        ipAddress,
       });
       throw error;
     }
@@ -75,7 +75,7 @@ export class RegenerarPdfBoletoUseCase {
       entidadAfectada: 'Boleto',
       entidadId: boleto.id,
       detalles: `Folio ${boleto.folio}. Se emitio un token nuevo; el QR anterior deja de ser valido`,
-      ipAddress: null,
+      ipAddress,
     });
 
     return boletoConPdf;

@@ -17,6 +17,7 @@ import {
 import { StorageServicePort } from '@application/ports/infrastructure.port';
 
 const HASH_VIEJO = TokenValidacion.hashear('token-perdido');
+const IP = '203.0.113.7';
 
 function crearBoleto(
   estado: EstadoBoleto = EstadoBoleto.PENDIENTE,
@@ -85,7 +86,7 @@ describe('RegenerarPdfBoletoUseCase (V-22)', () => {
   });
 
   it('rota el token, rehace el PDF con el token nuevo y deja pdfUrl', async () => {
-    const boleto = await useCase.execute('boleto-1', 'admin-1');
+    const boleto = await useCase.execute('boleto-1', 'admin-1', IP);
 
     const [, nuevoHash] = boletoRepository.rotarToken.mock.calls[0];
     expect(nuevoHash).not.toBe(HASH_VIEJO);
@@ -106,6 +107,7 @@ describe('RegenerarPdfBoletoUseCase (V-22)', () => {
         accion: 'BOLETO_PDF_REGENERADO',
         entidadAfectada: 'Boleto',
         entidadId: 'boleto-1',
+        ipAddress: IP,
       }),
     );
   });
@@ -113,7 +115,7 @@ describe('RegenerarPdfBoletoUseCase (V-22)', () => {
   it('tambien sirve para un boleto ya utilizado', async () => {
     fila = crearBoleto(EstadoBoleto.UTILIZADO);
 
-    await expect(useCase.execute('boleto-1', 'admin-1')).resolves.toBeInstanceOf(BoletoEntity);
+    await expect(useCase.execute('boleto-1', 'admin-1', IP)).resolves.toBeInstanceOf(BoletoEntity);
   });
 
   it.each([EstadoBoleto.CANCELADO, EstadoBoleto.REEMBOLSADO, EstadoBoleto.BLOQUEADO_POR_FRAUDE])(
@@ -121,7 +123,7 @@ describe('RegenerarPdfBoletoUseCase (V-22)', () => {
     async (estado) => {
       fila = crearBoleto(estado);
 
-      await expect(useCase.execute('boleto-1', 'admin-1')).rejects.toBeInstanceOf(ReglaDeNegocioError);
+      await expect(useCase.execute('boleto-1', 'admin-1', IP)).rejects.toBeInstanceOf(ReglaDeNegocioError);
       expect(boletoRepository.rotarToken).not.toHaveBeenCalled();
       expect(generarBoletoUseCase.execute).not.toHaveBeenCalled();
     },
@@ -130,14 +132,14 @@ describe('RegenerarPdfBoletoUseCase (V-22)', () => {
   it('rechaza con 409 si el boleto paso a terminal entre la lectura y la rotacion', async () => {
     boletoRepository.rotarToken.mockResolvedValue(false);
 
-    await expect(useCase.execute('boleto-1', 'admin-1')).rejects.toBeInstanceOf(ReglaDeNegocioError);
+    await expect(useCase.execute('boleto-1', 'admin-1', IP)).rejects.toBeInstanceOf(ReglaDeNegocioError);
     expect(generarBoletoUseCase.execute).not.toHaveBeenCalled();
   });
 
   it('404 si el boleto no existe', async () => {
     boletoRepository.findById.mockResolvedValue(null);
 
-    await expect(useCase.execute('boleto-1', 'admin-1')).rejects.toBeInstanceOf(NotFoundException);
+    await expect(useCase.execute('boleto-1', 'admin-1', IP)).rejects.toBeInstanceOf(NotFoundException);
   });
 
   // V-26: dos regeneraciones intercaladas. A rota el token y se queda subiendo su PDF; B rota
@@ -221,10 +223,10 @@ describe('RegenerarPdfBoletoUseCase (V-22)', () => {
   it('si la subida vuelve a fallar, deja constancia en bitacora y propaga el error (se puede reintentar)', async () => {
     generarBoletoUseCase.execute.mockRejectedValue(new Error('bucket no existe'));
 
-    await expect(useCase.execute('boleto-1', 'admin-1')).rejects.toThrow('bucket no existe');
+    await expect(useCase.execute('boleto-1', 'admin-1', IP)).rejects.toThrow('bucket no existe');
     expect(fila.pdfUrl).toBeNull();
     expect(bitacoraRepository.registrar).toHaveBeenCalledWith(
-      expect.objectContaining({ accion: 'BOLETO_PDF_FALLIDO', entidadId: 'boleto-1' }),
+      expect.objectContaining({ accion: 'BOLETO_PDF_FALLIDO', entidadId: 'boleto-1', ipAddress: IP }),
     );
   });
 });

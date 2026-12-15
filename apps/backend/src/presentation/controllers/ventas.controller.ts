@@ -1,4 +1,5 @@
-import { Body, Controller, Get, Param, ParseUUIDPipe, Post, Query, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Param, ParseUUIDPipe, Post, Query, Req, UseGuards } from '@nestjs/common';
+import { Request } from 'express';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { IsOptional, IsUUID } from 'class-validator';
 import { RegistrarVentaDto } from '@application/dtos/ventas.dto';
@@ -14,6 +15,7 @@ import { RolesGuard } from '@presentation/guards/roles.guard';
 import { Roles } from '@presentation/decorators/roles.decorator';
 import { CurrentUser } from '@presentation/decorators/current-user.decorator';
 import { TokenPayload } from '@application/ports/infrastructure.port';
+import { aBoletoResponse, BoletoResponse } from '@presentation/controllers/boletos.controller';
 
 class ConsultarVentasQueryDto {
   @IsOptional()
@@ -46,7 +48,10 @@ export class VentasController {
   async registrar(
     @Body() dto: RegistrarVentaDto,
     @CurrentUser() usuario: TokenPayload,
-  ): Promise<VentaConBoleto> {
-    return this.registrarVentaUseCase.execute(dto, usuario.sub, usuario.rol);
+    @Req() req: Request,
+  ): Promise<Omit<VentaConBoleto, 'boleto'> & { boleto: BoletoResponse }> {
+    const resultado = await this.registrarVentaUseCase.execute(dto, usuario.sub, usuario.rol, req.ip ?? null);
+    // Mismo mapeo que /boletos: la respuesta no lleva tokenValidacionHash.
+    return { ...resultado, boleto: aBoletoResponse(resultado.boleto) };
   }
 }

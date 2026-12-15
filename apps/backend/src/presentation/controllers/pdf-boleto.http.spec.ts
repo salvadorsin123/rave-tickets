@@ -112,6 +112,61 @@ describe('PDF del boleto por HTTP (V-22)', () => {
     expect(respuesta.body.pdfPendiente).toBe(true);
     expect(respuesta.body.venta.id).toBe('venta-1');
     expect(respuesta.body.boleto).toMatchObject({ id: BOLETO_ID, folio: 'RV2026-001', pdfUrl: null });
+    // V-29: sin tokenValidacionHash en la respuesta y con la IP real en la bitacora.
+    expect(respuesta.body.boleto.tokenValidacionHash).toBeUndefined();
+    expect(bitacoraRepository.registrar).toHaveBeenCalledWith(
+      expect.objectContaining({
+        accion: 'BOLETO_PDF_FALLIDO',
+        ipAddress: expect.stringContaining('127.0.0.1'),
+      }),
+    );
+  });
+
+  it('POST /ventas no devuelve tokenValidacionHash y registra la venta sin cobro con la IP (V-29)', async () => {
+    eventoRepository.findById.mockResolvedValue(
+      new EventoEntity(
+        EVENTO_ID,
+        'Ev',
+        null,
+        new Date(),
+        null,
+        null,
+        null,
+        EstadoEvento.ACTIVO,
+        0,
+        'a',
+        new Date(),
+        new Date(),
+      ),
+    );
+    ventaRepository.registrarConBoleto.mockResolvedValue({ venta, boleto: boleto(EstadoBoleto.PENDIENTE) });
+    generarBoleto.execute.mockImplementation(async (_v: VentaEntity, b: BoletoEntity) => {
+      b.asignarPdfUrl('boletos/RV2026-001.pdf');
+      return b;
+    });
+
+    const respuesta = await request(app.getHttpServer())
+      .post('/ventas')
+      .send({ eventoId: EVENTO_ID, nombreComprador: 'Juan Perez', cantidadPersonas: 2 })
+      .expect(201);
+
+    expect(respuesta.body.pdfPendiente).toBe(false);
+    expect(respuesta.body.boleto).toEqual({
+      id: BOLETO_ID,
+      folio: 'RV2026-001',
+      ventaId: 'venta-1',
+      eventoId: EVENTO_ID,
+      personasCompradas: 2,
+      personasIngresadas: 0,
+      estado: EstadoBoleto.PENDIENTE,
+      pdfUrl: 'boletos/RV2026-001.pdf',
+    });
+    expect(bitacoraRepository.registrar).toHaveBeenCalledWith(
+      expect.objectContaining({
+        accion: 'VENTA_MONTO_CERO',
+        ipAddress: expect.stringContaining('127.0.0.1'),
+      }),
+    );
   });
 
   it('POST /boletos/:id/regenerar-pdf responde 409 si el boleto esta cancelado', async () => {
@@ -136,5 +191,11 @@ describe('PDF del boleto por HTTP (V-22)', () => {
 
     expect(respuesta.body).toMatchObject({ id: BOLETO_ID, pdfUrl: 'boletos/RV2026-001.pdf' });
     expect(respuesta.body.tokenValidacionHash).toBeUndefined();
+    expect(bitacoraRepository.registrar).toHaveBeenCalledWith(
+      expect.objectContaining({
+        accion: 'BOLETO_PDF_REGENERADO',
+        ipAddress: expect.stringContaining('127.0.0.1'),
+      }),
+    );
   });
 });
