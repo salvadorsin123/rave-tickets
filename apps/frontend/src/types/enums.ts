@@ -2,6 +2,9 @@ export enum RolNombre {
   SUPER_ADMIN = 'super_admin',
   ADMIN = 'admin',
   ESCANEADOR = 'escaneador',
+  // Organizador de eventos (S0). Todavia no tiene panel propio: el middleware lo trata como a
+  // cualquier rol que no es admin.
+  CREADOR = 'creador',
 }
 
 // Un super administrador puede hacer todo lo que un administrador normal puede hacer

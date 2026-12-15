@@ -18,6 +18,7 @@ const ROL_LABEL: Record<RolNombre, string> = {
   [RolNombre.SUPER_ADMIN]: 'Super Administrador',
   [RolNombre.ADMIN]: 'Administrador',
   [RolNombre.ESCANEADOR]: 'Escaneador',
+  [RolNombre.CREADOR]: 'Creador',
 };
 
 export function AdministradoresView({ esSuperAdmin }: { esSuperAdmin: boolean }) {
