@@ -1,8 +1,9 @@
 import { Injectable } from '@nestjs/common';
-import { Rol as RolRow, Usuario as UsuarioRow } from '@prisma/client';
+import { Prisma, Rol as RolRow, Usuario as UsuarioRow } from '@prisma/client';
 import { CrearUsuarioData, UsuarioRepositoryPort } from '@application/ports/repositories.port';
 import { UsuarioEntity } from '@domain/entities/usuario.entity';
 import { RolNombre } from '@domain/enums/rol.enum';
+import { ReglaDeNegocioError } from '@domain/errors/regla-de-negocio.error';
 import { PrismaService } from '../prisma.service';
 
 type UsuarioConRol = UsuarioRow & { rol: RolRow };
@@ -32,30 +33,34 @@ export class UsuarioPrismaRepository implements UsuarioRepositoryPort {
 
   async create(data: CrearUsuarioData): Promise<UsuarioEntity> {
     const rol = await this.prisma.rol.findUniqueOrThrow({ where: { nombre: data.rolNombre } });
-    const row = await this.prisma.usuario.create({
-      data: {
-        nombre: data.nombre,
-        email: data.email,
-        passwordHash: data.passwordHash,
-        rolId: rol.id,
-      },
-      include: { rol: true },
-    });
+    const row = await this.prisma.usuario
+      .create({
+        data: {
+          nombre: data.nombre,
+          email: data.email,
+          passwordHash: data.passwordHash,
+          rolId: rol.id,
+        },
+        include: { rol: true },
+      })
+      .catch((error: unknown) => this.traducirEmailDuplicado(error));
     return this.toDomain(row);
   }
 
   async update(usuario: UsuarioEntity): Promise<UsuarioEntity> {
-    const row = await this.prisma.usuario.update({
-      where: { id: usuario.id },
-      data: {
-        nombre: usuario.nombre,
-        email: usuario.email,
-        passwordHash: usuario.passwordHash,
-        activo: usuario.activo,
-        tokenVersion: usuario.tokenVersion,
-      },
-      include: { rol: true },
-    });
+    const row = await this.prisma.usuario
+      .update({
+        where: { id: usuario.id },
+        data: {
+          nombre: usuario.nombre,
+          email: usuario.email,
+          passwordHash: usuario.passwordHash,
+          activo: usuario.activo,
+          tokenVersion: usuario.tokenVersion,
+        },
+        include: { rol: true },
+      })
+      .catch((error: unknown) => this.traducirEmailDuplicado(error));
     return this.toDomain(row);
   }
 
@@ -69,6 +74,20 @@ export class UsuarioPrismaRepository implements UsuarioRepositoryPort {
       include: { rol: true },
     });
     return this.toDomain(row);
+  }
+
+  // Los use-cases comprueban el correo antes de escribir, pero dos altas o ediciones
+  // simultaneas pueden pasar ambas la comprobacion; el indice unico decide y aqui se
+  // traduce a regla de negocio (409) en vez de dejar escapar el error de Prisma (500).
+  private traducirEmailDuplicado(error: unknown): never {
+    if (
+      error instanceof Prisma.PrismaClientKnownRequestError &&
+      error.code === 'P2002' &&
+      String(error.meta?.target).includes('email')
+    ) {
+      throw new ReglaDeNegocioError('Ya existe un usuario con ese correo');
+    }
+    throw error;
   }
 
   private toDomain(row: UsuarioConRol): UsuarioEntity {

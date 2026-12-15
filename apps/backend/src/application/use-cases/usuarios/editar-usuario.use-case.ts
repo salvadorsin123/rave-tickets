@@ -1,4 +1,4 @@
-import { Inject, Injectable, NotFoundException } from '@nestjs/common';
+import { ConflictException, Inject, Injectable, NotFoundException } from '@nestjs/common';
 import {
   BITACORA_REPOSITORY,
   BitacoraRepositoryPort,
@@ -24,6 +24,13 @@ export class EditarUsuarioUseCase {
     const usuario = await this.usuarioRepository.findById(usuarioId);
     if (!usuario || !contexto.rolesPermitidos.includes(usuario.rolNombre)) {
       throw new NotFoundException('Usuario no encontrado');
+    }
+
+    if (dto.email !== undefined && dto.email !== usuario.email) {
+      const existente = await this.usuarioRepository.findByEmail(dto.email);
+      if (existente && existente.id !== usuario.id) {
+        throw new ConflictException('Ya existe un usuario con ese correo');
+      }
     }
 
     if (dto.nombre !== undefined) usuario.nombre = dto.nombre;
