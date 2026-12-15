@@ -1,16 +1,8 @@
 import { CanActivate, ExecutionContext, Injectable } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { RolNombre } from '@domain/enums/rol.enum';
+import { satisfaceRoles } from '@application/politicas/politica-acceso';
 import { ROLES_KEY } from '@presentation/decorators/roles.decorator';
-
-// Un super_admin satisface implicitamente cualquier endpoint que solo exija admin, sin
-// tener que listar ambos roles en cada @Roles(...) de los controladores existentes.
-const ROLES_EFECTIVOS: Record<RolNombre, RolNombre[]> = {
-  [RolNombre.SUPER_ADMIN]: [RolNombre.SUPER_ADMIN, RolNombre.ADMIN],
-  [RolNombre.ADMIN]: [RolNombre.ADMIN],
-  [RolNombre.ESCANEADOR]: [RolNombre.ESCANEADOR],
-  [RolNombre.CREADOR]: [RolNombre.CREADOR],
-};
 
 @Injectable()
 export class RolesGuard implements CanActivate {
@@ -30,7 +22,7 @@ export class RolesGuard implements CanActivate {
       return false;
     }
 
-    const rolEfectivos = ROLES_EFECTIVOS[usuario.rol as RolNombre] ?? [usuario.rol as RolNombre];
-    return rolesRequeridos.some((rol) => rolEfectivos.includes(rol));
+    // La jerarquia (un super_admin cumple lo que exige admin) vive en la politica de acceso.
+    return satisfaceRoles(usuario.rol, rolesRequeridos);
   }
 }

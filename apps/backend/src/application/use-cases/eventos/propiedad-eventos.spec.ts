@@ -11,7 +11,6 @@ import { EventoEntity } from '@domain/entities/evento.entity';
 import { UsuarioEntity } from '@domain/entities/usuario.entity';
 import { EstadoEvento } from '@domain/enums/estado-evento.enum';
 import { RolNombre } from '@domain/enums/rol.enum';
-import { asegurarPropietario, asegurarPropietarioDeEvento, creadorDelAlcance } from './politica-propiedad';
 import { AsignarEscaneadoresUseCase } from './asignar-escaneadores.use-case';
 import { CerrarEventoUseCase } from './cerrar-evento.use-case';
 import { ConsultarEventosUseCase } from './consultar-eventos.use-case';
@@ -21,10 +20,7 @@ import { ObtenerFondoEventoUseCase } from './obtener-fondo-evento.use-case';
 import { ObtenerLogoEventoUseCase } from './obtener-logo-evento.use-case';
 
 const ADMIN = { sub: 'admin-1', rol: RolNombre.ADMIN };
-const SUPER = { sub: 'super-1', rol: RolNombre.SUPER_ADMIN };
 const CREADOR_A = { sub: 'creador-a', rol: RolNombre.CREADOR };
-const CREADOR_B = { sub: 'creador-b', rol: RolNombre.CREADOR };
-const ESCANEADOR = { sub: 'esc-1', rol: RolNombre.ESCANEADOR };
 
 function eventoDe(creadoPorId: string, id = 'evento-a'): EventoEntity {
   return new EventoEntity(
@@ -52,48 +48,6 @@ function repoEventos(...eventos: EventoEntity[]): jest.Mocked<EventoRepositoryPo
     cambiarEstado: jest.fn().mockResolvedValue(true),
   };
 }
-
-describe('politica de propiedad del evento (S0)', () => {
-  const evento = eventoDe('creador-a');
-
-  it('admin y super_admin pasan sobre cualquier evento', () => {
-    expect(() => asegurarPropietario(evento, ADMIN)).not.toThrow();
-    expect(() => asegurarPropietario(evento, SUPER)).not.toThrow();
-  });
-
-  it('el creador pasa solo sobre su evento', () => {
-    expect(() => asegurarPropietario(evento, CREADOR_A)).not.toThrow();
-    expect(() => asegurarPropietario(evento, CREADOR_B)).toThrow(ForbiddenException);
-  });
-
-  it('cualquier otro rol (o uno desconocido) se rechaza aunque coincida el id', () => {
-    expect(() => asegurarPropietario(evento, ESCANEADOR)).toThrow(ForbiddenException);
-    expect(() => asegurarPropietario(evento, { sub: 'creador-a', rol: 'comprador' })).toThrow(
-      ForbiddenException,
-    );
-  });
-
-  it('asegurarPropietarioDeEvento no consulta el evento para el staff y da 403 si no existe', async () => {
-    const eventos = repoEventos(evento);
-    await asegurarPropietarioDeEvento('evento-a', ADMIN, eventos);
-    expect(eventos.findById).not.toHaveBeenCalled();
-
-    await expect(asegurarPropietarioDeEvento('evento-a', CREADOR_A, eventos)).resolves.toBeUndefined();
-    await expect(asegurarPropietarioDeEvento('evento-a', CREADOR_B, eventos)).rejects.toBeInstanceOf(
-      ForbiddenException,
-    );
-    await expect(asegurarPropietarioDeEvento('no-existe', CREADOR_A, eventos)).rejects.toBeInstanceOf(
-      ForbiddenException,
-    );
-  });
-
-  it('creadorDelAlcance: todo para el staff, lo propio para el creador, nada para otros', () => {
-    expect(creadorDelAlcance(ADMIN)).toBeUndefined();
-    expect(creadorDelAlcance(SUPER)).toBeUndefined();
-    expect(creadorDelAlcance(CREADOR_A)).toBe('creador-a');
-    expect(() => creadorDelAlcance(ESCANEADOR)).toThrow(ForbiddenException);
-  });
-});
 
 describe('casos de uso de eventos con propiedad (S0)', () => {
   let propio: EventoEntity;

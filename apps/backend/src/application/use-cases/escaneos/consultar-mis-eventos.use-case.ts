@@ -7,11 +7,11 @@ import {
 } from '@application/ports/repositories.port';
 import { EventoEntity } from '@domain/entities/evento.entity';
 import { EstadoEvento } from '@domain/enums/estado-evento.enum';
-import { RolNombre } from '@domain/enums/rol.enum';
+import { alcanceEscaneo } from '@application/politicas/politica-acceso';
 
 /**
- * Eventos activos en los que el usuario puede escanear: un admin, todos; un creador, los suyos;
- * cualquier otro rol, solo aquellos a los que esta asignado.
+ * Eventos activos en los que el usuario puede escanear, segun alcanceEscaneo (politica-acceso.ts):
+ * un admin, todos; un creador, los suyos; cualquier otro rol, solo aquellos a los que esta asignado.
  */
 @Injectable()
 export class ConsultarMisEventosUseCase {
@@ -23,10 +23,11 @@ export class ConsultarMisEventosUseCase {
 
   async execute(usuarioId: string, rol: string): Promise<EventoEntity[]> {
     const activos = await this.eventoRepository.findAll({ estado: EstadoEvento.ACTIVO });
-    if (rol === RolNombre.ADMIN || rol === RolNombre.SUPER_ADMIN) {
+    const alcance = alcanceEscaneo({ rol });
+    if (alcance === 'todos') {
       return activos;
     }
-    if (rol === RolNombre.CREADOR) {
+    if (alcance === 'propios') {
       return activos.filter((evento) => evento.creadoPorId === usuarioId);
     }
 

@@ -1,4 +1,4 @@
-import { ForbiddenException, Inject, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { Inject, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import {
   BITACORA_REPOSITORY,
   BitacoraRepositoryPort,
@@ -11,10 +11,9 @@ import { RegistrarVentaDto } from '@application/dtos/ventas.dto';
 import { GenerarBoletoUseCase } from '@application/use-cases/boletos/generar-boleto.use-case';
 import { BoletoEntity } from '@domain/entities/boleto.entity';
 import { VentaEntity } from '@domain/entities/venta.entity';
-import { RolNombre } from '@domain/enums/rol.enum';
 import { Dinero } from '@domain/value-objects/dinero.vo';
 import { TokenValidacion } from '@domain/value-objects/token-validacion.vo';
-import { asegurarPropietario } from '@application/use-cases/eventos/politica-propiedad';
+import { asegurarPropietario, asegurarPuedeEmitirCortesia } from '@application/politicas/politica-acceso';
 
 export interface VentaConBoleto {
   venta: VentaEntity;
@@ -22,10 +21,6 @@ export interface VentaConBoleto {
   /** true si la venta y el boleto quedaron guardados pero el PDF no: hay que regenerarlo. */
   pdfPendiente: boolean;
 }
-
-// La regla de quien regala boletos no debe depender de como este protegido el endpoint que
-// llame a este caso de uso. El creador solo llega a emitirlas en sus eventos (propiedad, abajo).
-const ROLES_CORTESIA: string[] = [RolNombre.ADMIN, RolNombre.SUPER_ADMIN, RolNombre.CREADOR];
 
 /** UC-06: registra la venta y dispara automaticamente UC-29 (generar boleto). */
 @Injectable()
@@ -46,8 +41,10 @@ export class RegistrarVentaUseCase {
     ipAddress: string | null,
   ): Promise<VentaConBoleto> {
     const esCortesia = dto.esCortesia === true;
-    if (esCortesia && !ROLES_CORTESIA.includes(rol)) {
-      throw new ForbiddenException('Solo un administrador o el creador del evento puede emitir cortesias');
+    // Quien regala boletos lo decide la politica, no el @Roles del endpoint que llame aqui. El
+    // creador solo llega a emitirlas en sus eventos (propiedad, abajo).
+    if (esCortesia) {
+      asegurarPuedeEmitirCortesia({ rol });
     }
 
     const evento = await this.eventoRepository.findById(dto.eventoId);

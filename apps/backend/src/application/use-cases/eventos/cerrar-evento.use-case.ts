@@ -1,7 +1,7 @@
 import { ConflictException, Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { EVENTO_REPOSITORY, EventoRepositoryPort } from '@application/ports/repositories.port';
 import { EventoEntity } from '@domain/entities/evento.entity';
-import { Actor, asegurarPropietario } from './politica-propiedad';
+import { Actor, asegurarPropietario } from '@application/politicas/politica-acceso';
 
 @Injectable()
 export class CerrarEventoUseCase {

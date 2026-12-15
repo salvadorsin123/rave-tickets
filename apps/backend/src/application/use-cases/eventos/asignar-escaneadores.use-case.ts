@@ -7,7 +7,7 @@ import {
   USUARIO_REPOSITORY,
   UsuarioRepositoryPort,
 } from '@application/ports/repositories.port';
-import { Actor, asegurarPropietario } from './politica-propiedad';
+import { Actor, asegurarPropietario } from '@application/politicas/politica-acceso';
 
 /** Consulta y reemplaza la lista de escaneadores asignados a un evento. */
 @Injectable()

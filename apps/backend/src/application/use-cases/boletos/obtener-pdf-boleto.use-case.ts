@@ -1,4 +1,4 @@
-import { ForbiddenException, Inject, Injectable, NotFoundException } from '@nestjs/common';
+import { Inject, Injectable, NotFoundException } from '@nestjs/common';
 import {
   BOLETO_REPOSITORY,
   BoletoRepositoryPort,
@@ -8,8 +8,11 @@ import {
   VentaRepositoryPort,
 } from '@application/ports/repositories.port';
 import { STORAGE_SERVICE, StorageServicePort } from '@application/ports/infrastructure.port';
-import { Actor, asegurarPropietarioDeEvento } from '@application/use-cases/eventos/politica-propiedad';
-import { RolNombre } from '@domain/enums/rol.enum';
+import {
+  Actor,
+  asegurarPropietarioDeEvento,
+  asegurarPuedeDescargarPdf,
+} from '@application/politicas/politica-acceso';
 
 /** Cubre UC-09 (reenviar) y UC-10 (descargar/reimprimir): ambas recuperan la misma copia almacenada del PDF. */
 @Injectable()
@@ -27,14 +30,8 @@ export class ObtenerPdfBoletoUseCase {
       throw new NotFoundException('Boleto o PDF no encontrado');
     }
     await asegurarPropietarioDeEvento(boleto.eventoId, actor, this.eventoRepository);
-    // El PDF lleva el QR en claro: el creador solo descarga los de su propia taquilla, no los que
-    // vendio un admin (o, desde S3, una compra en linea), aunque sean de su evento.
-    if (actor.rol === RolNombre.CREADOR) {
-      const venta = await this.ventaRepository.findById(boleto.ventaId);
-      if (venta?.registradoPorId !== actor.sub) {
-        throw new ForbiddenException('Solo puedes descargar los boletos que vendiste en tu taquilla');
-      }
-    }
+    // El PDF lleva el QR en claro: el creador solo descarga los de su propia taquilla.
+    await asegurarPuedeDescargarPdf(boleto.ventaId, actor, this.ventaRepository);
 
     const contenido = await this.storageService.obtenerArchivo(boleto.pdfUrl);
     return { nombreArchivo: `${boleto.folio}.pdf`, contenido };

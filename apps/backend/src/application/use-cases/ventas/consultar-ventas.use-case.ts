@@ -7,11 +7,7 @@ import {
   VentaRepositoryPort,
 } from '@application/ports/repositories.port';
 import { VentaEntity } from '@domain/entities/venta.entity';
-import {
-  Actor,
-  asegurarPropietarioDeEvento,
-  creadorDelAlcance,
-} from '@application/use-cases/eventos/politica-propiedad';
+import { Actor, asegurarPropietarioDeEvento, alcanceEventos } from '@application/politicas/politica-acceso';
 
 @Injectable()
 export class ConsultarVentasUseCase {
@@ -22,7 +18,7 @@ export class ConsultarVentasUseCase {
 
   /** Un creador solo ve las ventas de sus eventos; admin y super_admin, todas. */
   async execute(filtro: FiltroVentas, actor: Actor): Promise<VentaEntity[]> {
-    return this.ventaRepository.findAll({ ...filtro, eventoCreadoPorId: creadorDelAlcance(actor) });
+    return this.ventaRepository.findAll({ ...filtro, eventoCreadoPorId: alcanceEventos(actor) });
   }
 
   async obtenerPorId(ventaId: string, actor: Actor): Promise<VentaEntity> {

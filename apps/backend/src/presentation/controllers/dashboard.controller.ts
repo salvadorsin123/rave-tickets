@@ -5,6 +5,7 @@ import { ObtenerDashboardUseCase } from '@application/use-cases/dashboard/obtene
 import { EstadisticasDashboard } from '@application/ports/dashboard.port';
 import { TokenPayload } from '@application/ports/infrastructure.port';
 import { RolNombre } from '@domain/enums/rol.enum';
+import { esSuperAdmin } from '@application/politicas/politica-acceso';
 import { Roles } from '@presentation/decorators/roles.decorator';
 import { CurrentUser } from '@presentation/decorators/current-user.decorator';
 
@@ -28,7 +29,7 @@ export class DashboardController {
   ): Promise<EstadisticasDashboard> {
     return this.obtenerDashboardUseCase.execute({
       eventoId: query.eventoId,
-      esSuperAdmin: usuario.rol === RolNombre.SUPER_ADMIN,
+      esSuperAdmin: esSuperAdmin(usuario),
     });
   }
 }

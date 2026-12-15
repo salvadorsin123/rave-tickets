@@ -5,7 +5,7 @@ import {
   EVENTO_REPOSITORY,
   EventoRepositoryPort,
 } from '@application/ports/repositories.port';
-import { Actor, asegurarPropietario } from './politica-propiedad';
+import { Actor, asegurarPropietario } from '@application/politicas/politica-acceso';
 
 @Injectable()
 export class DuplicarConfiguracionUseCase {

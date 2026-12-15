@@ -1,7 +1,7 @@
 import { Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { EVENTO_REPOSITORY, EventoRepositoryPort } from '@application/ports/repositories.port';
 import { STORAGE_SERVICE, StorageServicePort } from '@application/ports/infrastructure.port';
-import { Actor, asegurarPropietario } from './politica-propiedad';
+import { Actor, asegurarPropietario } from '@application/politicas/politica-acceso';
 
 const CONTENT_TYPE_POR_EXTENSION: Record<string, string> = {
   jpg: 'image/jpeg',

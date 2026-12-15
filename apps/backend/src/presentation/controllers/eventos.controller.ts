@@ -51,7 +51,7 @@ class ConsultarEventosQueryDto {
 @ApiTags('eventos')
 @ApiBearerAuth()
 // Admin, o un creador sobre sus propios eventos: la propiedad la comprueban los casos de uso
-// (politica-propiedad.ts). Un escaneador no usa estas rutas (escanea con /escaneos).
+// (application/politicas/politica-acceso.ts). Un escaneador no usa estas rutas (escanea con /escaneos).
 @Roles(RolNombre.ADMIN, RolNombre.CREADOR)
 @Controller('eventos')
 export class EventosController {
