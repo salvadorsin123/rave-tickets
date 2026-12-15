@@ -16,7 +16,6 @@ export class CerrarSesionUseCase {
       throw new NotFoundException('Usuario no encontrado');
     }
 
-    usuario.invalidarSesiones();
-    await this.usuarioRepository.update(usuario);
+    await this.usuarioRepository.invalidarSesiones(usuario.id);
   }
 }

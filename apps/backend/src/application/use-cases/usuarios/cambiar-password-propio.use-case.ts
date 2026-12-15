@@ -21,10 +21,12 @@ export class CambiarPasswordPropioUseCase {
       throw new UnauthorizedException('La contrasena actual no es correcta');
     }
 
-    usuario.cambiarPasswordHash(await this.passwordHasher.hash(dto.passwordNueva));
     // Cambiar la contrasena es la reaccion habitual ante una sospecha: si no cerrara las
     // sesiones abiertas, un token robado seguiria sirviendo hasta caducar (7 dias el refresh).
-    usuario.invalidarSesiones();
-    await this.usuarioRepository.update(usuario);
+    // cambiarPassword incrementa tokenVersion en la misma escritura.
+    await this.usuarioRepository.cambiarPassword(
+      usuario.id,
+      await this.passwordHasher.hash(dto.passwordNueva),
+    );
   }
 }

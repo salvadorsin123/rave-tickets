@@ -36,9 +36,8 @@ export class DesactivarUsuarioUseCase {
       );
     }
 
-    usuario.desactivar();
-    usuario.invalidarSesiones();
-    await this.usuarioRepository.update(usuario);
+    // Tambien invalida las sesiones vigentes (incremento atomico de tokenVersion).
+    await this.usuarioRepository.desactivar(usuario.id);
     await this.bitacoraRepository.registrar({
       usuarioId: contexto.ejecutadoPorId,
       accion: 'ADMIN_DESACTIVADO',

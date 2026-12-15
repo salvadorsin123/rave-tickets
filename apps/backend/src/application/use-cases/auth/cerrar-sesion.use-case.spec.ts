@@ -14,7 +14,11 @@ describe('CerrarSesionUseCase', () => {
       findByEmail: jest.fn(),
       findAllByRol: jest.fn(),
       create: jest.fn(),
-      update: jest.fn(),
+      actualizarDatos: jest.fn(),
+      cambiarPassword: jest.fn(),
+      desactivar: jest.fn(),
+      reactivar: jest.fn(),
+      invalidarSesiones: jest.fn(),
       cambiarRol: jest.fn(),
     };
     useCase = new CerrarSesionUseCase(usuarioRepository);
@@ -38,15 +42,14 @@ describe('CerrarSesionUseCase', () => {
 
     await useCase.execute('usuario-1');
 
-    expect(usuarioRepository.update).toHaveBeenCalledWith(
-      expect.objectContaining({ id: 'usuario-1', tokenVersion: 8 }),
-    );
+    // Incremento atomico en la BD (P-02): no reescribe la version leida (7) + 1.
+    expect(usuarioRepository.invalidarSesiones).toHaveBeenCalledWith('usuario-1');
   });
 
   it('lanza NotFoundException si el usuario ya no existe', async () => {
     usuarioRepository.findById.mockResolvedValue(null);
 
     await expect(useCase.execute('usuario-x')).rejects.toBeInstanceOf(NotFoundException);
-    expect(usuarioRepository.update).not.toHaveBeenCalled();
+    expect(usuarioRepository.invalidarSesiones).not.toHaveBeenCalled();
   });
 });

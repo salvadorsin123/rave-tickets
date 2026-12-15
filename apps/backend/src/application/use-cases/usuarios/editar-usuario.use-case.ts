@@ -33,10 +33,10 @@ export class EditarUsuarioUseCase {
       }
     }
 
-    if (dto.nombre !== undefined) usuario.nombre = dto.nombre;
-    if (dto.email !== undefined) usuario.email = dto.email;
-
-    const actualizado = await this.usuarioRepository.update(usuario);
+    const actualizado = await this.usuarioRepository.actualizarDatos(usuario.id, {
+      nombre: dto.nombre,
+      email: dto.email,
+    });
     await this.bitacoraRepository.registrar({
       usuarioId: contexto.ejecutadoPorId,
       accion: 'ADMIN_EDITADO',

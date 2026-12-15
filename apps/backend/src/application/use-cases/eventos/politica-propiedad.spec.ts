@@ -225,7 +225,11 @@ describe('casos de uso de eventos con propiedad (S0)', () => {
         findByEmail: jest.fn(),
         findAllByRol: jest.fn(),
         create: jest.fn(),
-        update: jest.fn(),
+        actualizarDatos: jest.fn(),
+        cambiarPassword: jest.fn(),
+        desactivar: jest.fn(),
+        reactivar: jest.fn(),
+        invalidarSesiones: jest.fn(),
         cambiarRol: jest.fn(),
       };
       useCase = new AsignarEscaneadoresUseCase(eventos, asignaciones, usuarios);

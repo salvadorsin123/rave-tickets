@@ -25,24 +25,4 @@ export class UsuarioEntity {
   esEscaneador(): boolean {
     return this.rolNombre === RolNombre.ESCANEADOR;
   }
-
-  desactivar(): void {
-    this.activo = false;
-  }
-
-  activar(): void {
-    this.activo = true;
-  }
-
-  cambiarPasswordHash(nuevoHash: string): void {
-    this.passwordHash = nuevoHash;
-  }
-
-  /**
-   * Invalida todas las sesiones vigentes (access y refresh tokens ya emitidos): al
-   * incrementar la version, cualquier token con la version anterior deja de validar.
-   */
-  invalidarSesiones(): void {
-    this.tokenVersion += 1;
-  }
 }

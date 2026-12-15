@@ -39,7 +39,15 @@ describe('EditarUsuarioUseCase', () => {
       findByEmail: jest.fn(),
       findAllByRol: jest.fn(),
       create: jest.fn(),
-      update: jest.fn().mockImplementation((usuario: UsuarioEntity) => Promise.resolve(usuario)),
+      actualizarDatos: jest
+        .fn()
+        .mockImplementation((id: string, datos: { email?: string }) =>
+          Promise.resolve(crearUsuario(id, datos.email ?? `${id}@rave.local`)),
+        ),
+      cambiarPassword: jest.fn(),
+      desactivar: jest.fn(),
+      reactivar: jest.fn(),
+      invalidarSesiones: jest.fn(),
       cambiarRol: jest.fn(),
     };
     bitacoraRepository = { registrar: jest.fn(), findAll: jest.fn() };
@@ -53,7 +61,7 @@ describe('EditarUsuarioUseCase', () => {
     await expect(
       useCase.execute('admin-1', { email: 'ocupado@rave.local' }, contexto),
     ).rejects.toBeInstanceOf(ConflictException);
-    expect(usuarioRepository.update).not.toHaveBeenCalled();
+    expect(usuarioRepository.actualizarDatos).not.toHaveBeenCalled();
     expect(bitacoraRepository.registrar).not.toHaveBeenCalled();
   });
 
@@ -64,7 +72,7 @@ describe('EditarUsuarioUseCase', () => {
     const actualizado = await useCase.execute('admin-1', { email: 'nuevo@rave.local' }, contexto);
 
     expect(actualizado.email).toBe('nuevo@rave.local');
-    expect(usuarioRepository.update).toHaveBeenCalledTimes(1);
+    expect(usuarioRepository.actualizarDatos).toHaveBeenCalledTimes(1);
   });
 
   it('permite reenviar el mismo email del usuario', async () => {
@@ -73,6 +81,19 @@ describe('EditarUsuarioUseCase', () => {
 
     await useCase.execute('admin-1', { email: 'admin-1@rave.local', nombre: 'Otro' }, contexto);
 
-    expect(usuarioRepository.update).toHaveBeenCalledTimes(1);
+    expect(usuarioRepository.actualizarDatos).toHaveBeenCalledTimes(1);
+  });
+
+  // P-02: solo se mandan nombre y email; ni el hash ni activo ni tokenVersion leidos antes.
+  it('escribe solo nombre y email, sin la entidad leida', async () => {
+    usuarioRepository.findById.mockResolvedValue(crearUsuario('admin-1'));
+    usuarioRepository.findByEmail.mockResolvedValue(null);
+
+    await useCase.execute('admin-1', { nombre: 'Otro' }, contexto);
+
+    expect(usuarioRepository.actualizarDatos).toHaveBeenCalledWith('admin-1', {
+      nombre: 'Otro',
+      email: undefined,
+    });
   });
 });

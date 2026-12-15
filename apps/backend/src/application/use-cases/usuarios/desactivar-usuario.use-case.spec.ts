@@ -29,7 +29,11 @@ describe('DesactivarUsuarioUseCase', () => {
       findByEmail: jest.fn(),
       findAllByRol: jest.fn(),
       create: jest.fn(),
-      update: jest.fn(),
+      actualizarDatos: jest.fn(),
+      cambiarPassword: jest.fn(),
+      desactivar: jest.fn(),
+      reactivar: jest.fn(),
+      invalidarSesiones: jest.fn(),
       cambiarRol: jest.fn(),
     };
     bitacoraRepository = { registrar: jest.fn(), findAll: jest.fn() };
@@ -58,10 +62,8 @@ describe('DesactivarUsuarioUseCase', () => {
       rolesPermitidos: [RolNombre.ADMIN, RolNombre.SUPER_ADMIN],
     });
 
-    expect(objetivo.activo).toBe(false);
-    // Invalida sesiones vigentes: el token viejo deja de validar contra la nueva version.
-    expect(objetivo.tokenVersion).toBe(1);
-    expect(usuarioRepository.update).toHaveBeenCalledWith(objetivo);
+    // desactivar pone activo=false e invalida las sesiones vigentes en la misma escritura.
+    expect(usuarioRepository.desactivar).toHaveBeenCalledWith('admin-2');
     expect(bitacoraRepository.registrar).toHaveBeenCalledWith(
       expect.objectContaining({ usuarioId: 'actor-1', accion: 'ADMIN_DESACTIVADO', entidadId: 'admin-2' }),
     );
@@ -79,7 +81,7 @@ describe('DesactivarUsuarioUseCase', () => {
         rolesPermitidos: [RolNombre.ADMIN, RolNombre.SUPER_ADMIN],
       }),
     ).rejects.toBeInstanceOf(ConflictException);
-    expect(usuarioRepository.update).not.toHaveBeenCalled();
+    expect(usuarioRepository.desactivar).not.toHaveBeenCalled();
   });
 
   it('rechaza desactivar al unico super_admin activo, independientemente del conteo de admins', async () => {
@@ -109,7 +111,7 @@ describe('DesactivarUsuarioUseCase', () => {
         rolesPermitidos: [RolNombre.ESCANEADOR],
       }),
     ).rejects.toBeInstanceOf(NotFoundException);
-    expect(usuarioRepository.update).not.toHaveBeenCalled();
+    expect(usuarioRepository.desactivar).not.toHaveBeenCalled();
   });
 
   it('permite desactivar a un super_admin si quedan otros activos', async () => {
@@ -126,6 +128,6 @@ describe('DesactivarUsuarioUseCase', () => {
       rolesPermitidos: [RolNombre.ADMIN, RolNombre.SUPER_ADMIN],
     });
 
-    expect(objetivo.activo).toBe(false);
+    expect(usuarioRepository.desactivar).toHaveBeenCalledWith('super-2');
   });
 });

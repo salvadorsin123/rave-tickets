@@ -31,7 +31,11 @@ describe('CambiarPasswordPropioUseCase', () => {
       findByEmail: jest.fn(),
       findAllByRol: jest.fn(),
       create: jest.fn(),
-      update: jest.fn(),
+      actualizarDatos: jest.fn(),
+      cambiarPassword: jest.fn(),
+      desactivar: jest.fn(),
+      reactivar: jest.fn(),
+      invalidarSesiones: jest.fn(),
       cambiarRol: jest.fn(),
     };
     passwordHasher = { hash: jest.fn().mockResolvedValue('hash-nuevo'), comparar: jest.fn() };
@@ -44,10 +48,9 @@ describe('CambiarPasswordPropioUseCase', () => {
 
     await useCase.execute('usuario-1', { passwordActual: 'Vieja123!', passwordNueva: 'Nueva456!' });
 
-    const guardado = usuarioRepository.update.mock.calls[0][0];
-    expect(guardado.passwordHash).toBe('hash-nuevo');
-    // Un token robado antes del cambio (version 3) deja de validar en la estrategia y en el refresh.
-    expect(guardado.tokenVersion).toBe(4);
+    // cambiarPassword escribe solo el hash e incrementa tokenVersion en la BD: un token robado
+    // antes del cambio deja de validar en la estrategia y en el refresh.
+    expect(usuarioRepository.cambiarPassword).toHaveBeenCalledWith('usuario-1', 'hash-nuevo');
   });
 
   it('no cambia nada si la contrasena actual es incorrecta', async () => {
@@ -57,6 +60,6 @@ describe('CambiarPasswordPropioUseCase', () => {
     await expect(
       useCase.execute('usuario-1', { passwordActual: 'mal', passwordNueva: 'Nueva456!' }),
     ).rejects.toBeInstanceOf(UnauthorizedException);
-    expect(usuarioRepository.update).not.toHaveBeenCalled();
+    expect(usuarioRepository.cambiarPassword).not.toHaveBeenCalled();
   });
 });

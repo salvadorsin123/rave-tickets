@@ -20,8 +20,7 @@ export class ReactivarUsuarioUseCase {
       throw new NotFoundException('Usuario no encontrado');
     }
 
-    usuario.activar();
-    await this.usuarioRepository.update(usuario);
+    await this.usuarioRepository.reactivar(usuario.id);
     await this.bitacoraRepository.registrar({
       usuarioId: contexto.ejecutadoPorId,
       accion: 'ADMIN_REACTIVADO',

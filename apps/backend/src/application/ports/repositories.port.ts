@@ -31,7 +31,18 @@ export interface UsuarioRepositoryPort {
   findByEmail(email: string): Promise<UsuarioEntity | null>;
   findAllByRol(rolNombre: RolNombre): Promise<UsuarioEntity[]>;
   create(data: CrearUsuarioData): Promise<UsuarioEntity>;
-  update(usuario: UsuarioEntity): Promise<UsuarioEntity>;
+  /**
+   * Cada escritura toca solo sus columnas: nada se reescribe con valores leidos antes. Asi,
+   * editar el nombre no devuelve un hash viejo ni reactiva a un usuario desactivado en paralelo.
+   * Los que invalidan sesiones incrementan tokenVersion de forma atomica (no se pierden bumps).
+   */
+  actualizarDatos(usuarioId: string, datos: { nombre?: string; email?: string }): Promise<UsuarioEntity>;
+  /** Nuevo hash e invalida las sesiones vigentes en la misma escritura. */
+  cambiarPassword(usuarioId: string, passwordHash: string): Promise<void>;
+  /** activo=false e invalida las sesiones vigentes en la misma escritura. */
+  desactivar(usuarioId: string): Promise<void>;
+  reactivar(usuarioId: string): Promise<void>;
+  invalidarSesiones(usuarioId: string): Promise<void>;
   cambiarRol(usuarioId: string, nuevoRolNombre: RolNombre): Promise<UsuarioEntity>;
 }
 

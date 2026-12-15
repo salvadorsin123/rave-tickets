@@ -28,9 +28,11 @@ export class RestablecerPasswordUseCase {
     }
 
     const passwordTemporal = randomBytes(6).toString('base64url');
-    usuario.cambiarPasswordHash(await this.passwordHasher.hash(passwordTemporal));
-    usuario.invalidarSesiones();
-    await this.usuarioRepository.update(usuario);
+    // Tambien invalida las sesiones vigentes (incremento atomico de tokenVersion).
+    await this.usuarioRepository.cambiarPassword(
+      usuario.id,
+      await this.passwordHasher.hash(passwordTemporal),
+    );
     await this.bitacoraRepository.registrar({
       usuarioId: contexto.ejecutadoPorId,
       accion: 'ADMIN_PASSWORD_RESTABLECIDO',

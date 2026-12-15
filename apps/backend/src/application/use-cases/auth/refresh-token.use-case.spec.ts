@@ -16,7 +16,11 @@ describe('RefreshTokenUseCase', () => {
       findByEmail: jest.fn(),
       findAllByRol: jest.fn(),
       create: jest.fn(),
-      update: jest.fn(),
+      actualizarDatos: jest.fn(),
+      cambiarPassword: jest.fn(),
+      desactivar: jest.fn(),
+      reactivar: jest.fn(),
+      invalidarSesiones: jest.fn(),
       cambiarRol: jest.fn(),
     };
     tokenService = {

@@ -80,10 +80,12 @@ describe('UsuarioPrismaRepository (email duplicado por carrera)', () => {
     expect(statusTrasFiltro(error)).toBe(HttpStatus.CONFLICT);
   });
 
-  it('update: el P2002 del email se traduce a regla de negocio y termina en 409', async () => {
+  it('actualizarDatos: el P2002 del email se traduce a regla de negocio y termina en 409', async () => {
     prisma.usuario.update.mockRejectedValue(violacionUnica('email'));
 
-    const error = await repository.update(usuario).catch((e: unknown) => e);
+    const error = await repository
+      .actualizarDatos(usuario.id, { email: 'ocupado@rave.local' })
+      .catch((e: unknown) => e);
 
     expect(error).toBeInstanceOf(ReglaDeNegocioError);
     expect(statusTrasFiltro(error)).toBe(HttpStatus.CONFLICT);
@@ -93,6 +95,55 @@ describe('UsuarioPrismaRepository (email duplicado por carrera)', () => {
     const otro = violacionUnica('id');
     prisma.usuario.update.mockRejectedValue(otro);
 
-    await expect(repository.update(usuario)).rejects.toBe(otro);
+    await expect(repository.actualizarDatos(usuario.id, { nombre: 'Otro' })).rejects.toBe(otro);
+  });
+});
+
+// P-02: cada escritura toca solo sus columnas y tokenVersion sube con un incremento atomico,
+// asi dos operaciones simultaneas (editar y restablecer contrasena, cambiar contrasena y
+// desactivar) no se pisan con valores leidos antes.
+describe('UsuarioPrismaRepository (escrituras especificas)', () => {
+  let update: jest.Mock;
+  let repository: UsuarioPrismaRepository;
+
+  beforeEach(() => {
+    update = jest.fn().mockResolvedValue({ ...usuario, rol: { id: 'rol-1', nombre: RolNombre.ADMIN } });
+    repository = new UsuarioPrismaRepository({ usuario: { update } } as unknown as PrismaService);
+  });
+
+  function datosEscritos(): Record<string, unknown> {
+    expect(update).toHaveBeenCalledTimes(1);
+    expect(update.mock.calls[0][0].where).toEqual({ id: 'admin-1' });
+    return update.mock.calls[0][0].data;
+  }
+
+  it('actualizarDatos solo escribe nombre y email', async () => {
+    await repository.actualizarDatos('admin-1', { nombre: 'Otro' });
+
+    expect(datosEscritos()).toEqual({ nombre: 'Otro', email: undefined });
+  });
+
+  it('cambiarPassword escribe el hash e incrementa tokenVersion en la BD', async () => {
+    await repository.cambiarPassword('admin-1', 'hash-nuevo');
+
+    expect(datosEscritos()).toEqual({ passwordHash: 'hash-nuevo', tokenVersion: { increment: 1 } });
+  });
+
+  it('desactivar pone activo=false e incrementa tokenVersion en la BD', async () => {
+    await repository.desactivar('admin-1');
+
+    expect(datosEscritos()).toEqual({ activo: false, tokenVersion: { increment: 1 } });
+  });
+
+  it('reactivar solo escribe activo=true', async () => {
+    await repository.reactivar('admin-1');
+
+    expect(datosEscritos()).toEqual({ activo: true });
+  });
+
+  it('invalidarSesiones solo incrementa tokenVersion', async () => {
+    await repository.invalidarSesiones('admin-1');
+
+    expect(datosEscritos()).toEqual({ tokenVersion: { increment: 1 } });
   });
 });

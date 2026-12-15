@@ -47,21 +47,46 @@ export class UsuarioPrismaRepository implements UsuarioRepositoryPort {
     return this.toDomain(row);
   }
 
-  async update(usuario: UsuarioEntity): Promise<UsuarioEntity> {
+  async actualizarDatos(
+    usuarioId: string,
+    datos: { nombre?: string; email?: string },
+  ): Promise<UsuarioEntity> {
+    // Solo nombre y email: reescribir passwordHash, activo o tokenVersion con lo leido antes
+    // desharia un restablecimiento de contrasena o una desactivacion concurrentes.
     const row = await this.prisma.usuario
       .update({
-        where: { id: usuario.id },
-        data: {
-          nombre: usuario.nombre,
-          email: usuario.email,
-          passwordHash: usuario.passwordHash,
-          activo: usuario.activo,
-          tokenVersion: usuario.tokenVersion,
-        },
+        where: { id: usuarioId },
+        data: { nombre: datos.nombre, email: datos.email },
         include: { rol: true },
       })
       .catch((error: unknown) => this.traducirEmailDuplicado(error));
     return this.toDomain(row);
+  }
+
+  async cambiarPassword(usuarioId: string, passwordHash: string): Promise<void> {
+    // Cambiar la contrasena invalida las sesiones vigentes en la misma escritura.
+    await this.prisma.usuario.update({
+      where: { id: usuarioId },
+      data: { passwordHash, tokenVersion: { increment: 1 } },
+    });
+  }
+
+  async desactivar(usuarioId: string): Promise<void> {
+    await this.prisma.usuario.update({
+      where: { id: usuarioId },
+      data: { activo: false, tokenVersion: { increment: 1 } },
+    });
+  }
+
+  async reactivar(usuarioId: string): Promise<void> {
+    await this.prisma.usuario.update({ where: { id: usuarioId }, data: { activo: true } });
+  }
+
+  async invalidarSesiones(usuarioId: string): Promise<void> {
+    await this.prisma.usuario.update({
+      where: { id: usuarioId },
+      data: { tokenVersion: { increment: 1 } },
+    });
   }
 
   async cambiarRol(usuarioId: string, nuevoRolNombre: RolNombre): Promise<UsuarioEntity> {
