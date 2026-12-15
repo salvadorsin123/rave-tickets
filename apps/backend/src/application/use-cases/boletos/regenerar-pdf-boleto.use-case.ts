@@ -4,8 +4,6 @@ import {
   BitacoraRepositoryPort,
   BOLETO_REPOSITORY,
   BoletoRepositoryPort,
-  EVENTO_REPOSITORY,
-  EventoRepositoryPort,
   VENTA_REPOSITORY,
   VentaRepositoryPort,
 } from '@application/ports/repositories.port';
@@ -14,7 +12,6 @@ import { BoletoEntity } from '@domain/entities/boleto.entity';
 import { ESTADOS_TERMINALES } from '@domain/enums/estado-boleto.enum';
 import { ReglaDeNegocioError } from '@domain/errors/regla-de-negocio.error';
 import { TokenValidacion } from '@domain/value-objects/token-validacion.vo';
-import { Actor, asegurarPropietarioDeEvento } from '@application/use-cases/eventos/politica-propiedad';
 
 /**
  * Rehace el PDF de un boleto cuyo PDF no se genero o se perdio. Solo se guarda el hash del
@@ -29,17 +26,13 @@ export class RegenerarPdfBoletoUseCase {
     @Inject(VENTA_REPOSITORY) private readonly ventaRepository: VentaRepositoryPort,
     @Inject(BITACORA_REPOSITORY) private readonly bitacoraRepository: BitacoraRepositoryPort,
     private readonly generarBoletoUseCase: GenerarBoletoUseCase,
-    @Inject(EVENTO_REPOSITORY) private readonly eventoRepository: EventoRepositoryPort,
   ) {}
 
-  async execute(boletoId: string, actor: Actor, ipAddress: string | null): Promise<BoletoEntity> {
+  async execute(boletoId: string, ejecutadoPorId: string, ipAddress: string | null): Promise<BoletoEntity> {
     const boleto = await this.boletoRepository.findById(boletoId);
     if (!boleto) {
       throw new NotFoundException('Boleto no encontrado');
     }
-    // Antes de rotar el token: un creador no puede invalidar el QR de un boleto ajeno.
-    await asegurarPropietarioDeEvento(boleto.eventoId, actor, this.eventoRepository);
-    const ejecutadoPorId = actor.sub;
     if (ESTADOS_TERMINALES.has(boleto.estado)) {
       throw new ReglaDeNegocioError(`No se puede regenerar el PDF de un boleto en estado ${boleto.estado}`);
     }

@@ -3,10 +3,15 @@ import { ConsultarBoletosUseCase } from './consultar-boletos.use-case';
 import { ObtenerPdfBoletoUseCase } from './obtener-pdf-boleto.use-case';
 import { BoletoEntity } from '@domain/entities/boleto.entity';
 import { EventoEntity } from '@domain/entities/evento.entity';
+import { VentaEntity } from '@domain/entities/venta.entity';
 import { EstadoBoleto } from '@domain/enums/estado-boleto.enum';
 import { EstadoEvento } from '@domain/enums/estado-evento.enum';
 import { RolNombre } from '@domain/enums/rol.enum';
-import { BoletoRepositoryPort, EventoRepositoryPort } from '@application/ports/repositories.port';
+import {
+  BoletoRepositoryPort,
+  EventoRepositoryPort,
+  VentaRepositoryPort,
+} from '@application/ports/repositories.port';
 import { StorageServicePort } from '@application/ports/infrastructure.port';
 
 const CREADOR_A = { sub: 'creador-a', rol: RolNombre.CREADOR };
@@ -29,7 +34,7 @@ function eventoDe(creadoPorId: string): EventoEntity {
   );
 }
 
-// S0: el creador solo consulta y descarga boletos de sus eventos.
+// S0: el creador consulta los boletos de sus eventos y descarga solo los que vendio el.
 describe('Boletos con propiedad del evento', () => {
   const boleto = new BoletoEntity(
     'boleto-1',
@@ -86,29 +91,49 @@ describe('Boletos con propiedad del evento', () => {
   });
 
   describe('ObtenerPdfBoletoUseCase', () => {
-    it('el creador descarga el PDF de un boleto de su evento', async () => {
-      const useCase = new ObtenerPdfBoletoUseCase(boletoRepository, storage, eventoRepository);
+    let ventaRepository: jest.Mocked<VentaRepositoryPort>;
+    const vendidaPor = (registradoPorId: string) =>
+      new VentaEntity('venta-1', 'evento-1', 'Juan', null, 2, 1000, registradoPorId, new Date());
+    const crear = () =>
+      new ObtenerPdfBoletoUseCase(boletoRepository, storage, eventoRepository, ventaRepository);
 
-      await expect(useCase.execute('boleto-1', CREADOR_A)).resolves.toMatchObject({
-        nombreArchivo: 'RV2026-001.pdf',
-      });
+    beforeEach(() => {
+      ventaRepository = {
+        findById: jest.fn().mockResolvedValue(vendidaPor('creador-a')),
+        findAll: jest.fn(),
+        registrarConBoleto: jest.fn(),
+      };
     });
 
-    it('el creador recibe 403 en un boleto ajeno sin leer el storage', async () => {
-      eventoRepository.findById.mockResolvedValue(eventoDe('creador-b'));
-      const useCase = new ObtenerPdfBoletoUseCase(boletoRepository, storage, eventoRepository);
+    it('el creador descarga el PDF de un boleto que vendio el en su evento', async () => {
+      await expect(crear().execute('boleto-1', CREADOR_A)).resolves.toMatchObject({
+        nombreArchivo: 'RV2026-001.pdf',
+      });
+      expect(ventaRepository.findById).toHaveBeenCalledWith('venta-1');
+    });
 
-      await expect(useCase.execute('boleto-1', CREADOR_A)).rejects.toBeInstanceOf(ForbiddenException);
+    it('el creador recibe 403 en un boleto de su evento que vendio un admin, sin leer el storage', async () => {
+      ventaRepository.findById.mockResolvedValue(vendidaPor('admin-1'));
+
+      await expect(crear().execute('boleto-1', CREADOR_A)).rejects.toBeInstanceOf(ForbiddenException);
       expect(storage.obtenerArchivo).not.toHaveBeenCalled();
     });
 
-    it('el admin descarga cualquiera', async () => {
+    it('el creador recibe 403 en un boleto de otro evento aunque la venta la hubiera registrado el', async () => {
       eventoRepository.findById.mockResolvedValue(eventoDe('creador-b'));
-      const useCase = new ObtenerPdfBoletoUseCase(boletoRepository, storage, eventoRepository);
 
-      await useCase.execute('boleto-1', ADMIN);
+      await expect(crear().execute('boleto-1', CREADOR_A)).rejects.toBeInstanceOf(ForbiddenException);
+      expect(storage.obtenerArchivo).not.toHaveBeenCalled();
+    });
+
+    it('el admin descarga cualquiera, la haya vendido quien la haya vendido', async () => {
+      eventoRepository.findById.mockResolvedValue(eventoDe('creador-b'));
+      ventaRepository.findById.mockResolvedValue(vendidaPor('creador-b'));
+
+      await crear().execute('boleto-1', ADMIN);
 
       expect(storage.obtenerArchivo).toHaveBeenCalledWith('boletos/RV2026-001.pdf');
+      expect(ventaRepository.findById).not.toHaveBeenCalled();
     });
   });
 });

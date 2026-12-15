@@ -65,8 +65,9 @@ export class BoletosController {
     private readonly regenerarPdfBoletoUseCase: RegenerarPdfBoletoUseCase,
   ) {}
 
-  // Consultar, descargar y regenerar: tambien el creador, solo en sus eventos (propiedad en los
-  // casos de uso). Cancelar, reembolsar y bloquear siguen siendo solo de admin (clase).
+  // Consultar y descargar: tambien el creador, solo en sus eventos (y el PDF, solo de lo que vendio
+  // el; ver ObtenerPdfBoletoUseCase). Regenerar, cancelar, reembolsar y bloquear siguen siendo
+  // solo de admin (clase): regenerar invalida el QR que ya tiene el comprador.
   @Roles(RolNombre.ADMIN, RolNombre.CREADOR)
   @Get()
   async listar(
@@ -91,7 +92,6 @@ export class BoletosController {
   }
 
   /** Emite un token nuevo (el QR anterior deja de valer) y rehace el PDF del boleto. */
-  @Roles(RolNombre.ADMIN, RolNombre.CREADOR)
   @Post(':id/regenerar-pdf')
   @SinAuditoriaGenerica()
   async regenerarPdf(
@@ -99,7 +99,7 @@ export class BoletosController {
     @CurrentUser() usuario: TokenPayload,
     @Req() req: Request,
   ): Promise<BoletoResponse> {
-    const boleto = await this.regenerarPdfBoletoUseCase.execute(id, usuario, req.ip ?? null);
+    const boleto = await this.regenerarPdfBoletoUseCase.execute(id, usuario.sub, req.ip ?? null);
     return aBoletoResponse(boleto);
   }
 
