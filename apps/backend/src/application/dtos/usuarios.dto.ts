@@ -1,5 +1,6 @@
 import { IsEmail, IsEnum, IsOptional, IsString, MaxLength, MinLength } from 'class-validator';
 import { RolNombre } from '@domain/enums/rol.enum';
+import { EMAIL_ASCII, NormalizarEmail } from './email.transform';
 
 export class CrearEscaneadorDto {
   @IsString()
@@ -7,7 +8,8 @@ export class CrearEscaneadorDto {
   @MaxLength(150)
   nombre!: string;
 
-  @IsEmail()
+  @NormalizarEmail()
+  @IsEmail(EMAIL_ASCII)
   email!: string;
 
   @IsString()
@@ -21,7 +23,8 @@ export class CrearAdminDto {
   @MaxLength(150)
   nombre!: string;
 
-  @IsEmail()
+  @NormalizarEmail()
+  @IsEmail(EMAIL_ASCII)
   email!: string;
 
   @IsString()
@@ -37,7 +40,8 @@ export class EditarUsuarioDto {
   nombre?: string;
 
   @IsOptional()
-  @IsEmail()
+  @NormalizarEmail()
+  @IsEmail(EMAIL_ASCII)
   email?: string;
 }
 

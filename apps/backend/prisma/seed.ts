@@ -6,6 +6,16 @@ const prisma = new PrismaClient();
 const PASSWORD_SEED_POR_DEFECTO = 'CambiameYa123!';
 
 /**
+ * Misma forma canonica que normalizarEmail (src/application/dtos/email.transform.ts): el login
+ * busca con igualdad exacta el email ya normalizado, asi que un SEED_*_EMAIL con mayusculas o
+ * espacios crearia una cuenta inalcanzable (V-30). Copiado y no importado porque build:seed
+ * compila este archivo solo.
+ */
+function normalizarEmail(email: string): string {
+  return email.trim().normalize('NFKC').toLowerCase();
+}
+
+/**
  * Resuelve la contrasena de un usuario sembrado. En produccion exige una propia (definida por
  * env y distinta de la de ejemplo) para no crear cuentas con una contrasena publica conocida;
  * fuera de produccion cae al valor de ejemplo para conveniencia de desarrollo.
@@ -64,7 +74,7 @@ async function main(): Promise<void> {
   }
 
   const rolAdmin = await prisma.rol.findUniqueOrThrow({ where: { nombre: 'admin' } });
-  const emailAdmin = process.env.SEED_ADMIN_EMAIL ?? 'admin@rave.local';
+  const emailAdmin = normalizarEmail(process.env.SEED_ADMIN_EMAIL ?? 'admin@rave.local');
   const passwordAdmin = resolverPasswordSeed('SEED_ADMIN_PASSWORD');
 
   await prisma.usuario.upsert({
@@ -85,7 +95,7 @@ async function main(): Promise<void> {
   const rolSuperAdmin = await prisma.rol.findUniqueOrThrow({ where: { nombre: 'super_admin' } });
   const yaExisteSuperAdmin = await prisma.usuario.findFirst({ where: { rolId: rolSuperAdmin.id } });
   if (!yaExisteSuperAdmin) {
-    const emailSuperAdmin = process.env.SEED_SUPER_ADMIN_EMAIL ?? 'superadmin@rave.local';
+    const emailSuperAdmin = normalizarEmail(process.env.SEED_SUPER_ADMIN_EMAIL ?? 'superadmin@rave.local');
     const passwordSuperAdmin = resolverPasswordSeed('SEED_SUPER_ADMIN_PASSWORD');
 
     await prisma.usuario.upsert({

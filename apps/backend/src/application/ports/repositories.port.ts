@@ -27,6 +27,7 @@ export interface CrearUsuarioData {
 
 export interface UsuarioRepositoryPort {
   findById(id: string): Promise<UsuarioEntity | null>;
+  /** Igualdad exacta: el email llega ya normalizado por los DTO (V-30); nada de ILIKE (V-31). */
   findByEmail(email: string): Promise<UsuarioEntity | null>;
   findAllByRol(rolNombre: RolNombre): Promise<UsuarioEntity[]>;
   create(data: CrearUsuarioData): Promise<UsuarioEntity>;

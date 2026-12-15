@@ -12,6 +12,7 @@ import {
   MinLength,
   ValidateIf,
 } from 'class-validator';
+import { EMAIL_ASCII, NormalizarEmail } from './email.transform';
 
 /**
  * Tope de personas por boleto: muy por encima de cualquier venta real de un boleto grupal
@@ -29,7 +30,8 @@ export class RegistrarVentaDto {
   nombreComprador!: string;
 
   @IsOptional()
-  @IsEmail()
+  @NormalizarEmail()
+  @IsEmail(EMAIL_ASCII)
   email?: string;
 
   @IsInt()

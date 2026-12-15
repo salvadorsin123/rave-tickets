@@ -37,6 +37,23 @@ const usuario = new UsuarioEntity(
   new Date(),
 );
 
+// V-30/V-31: los DTO ya normalizan el email; la busqueda es exacta. Un ILIKE (mode:
+// 'insensitive') trataria "%" y "_" como comodines: "%@rave.local" entraria como el admin.
+describe('UsuarioPrismaRepository.findByEmail (igualdad exacta)', () => {
+  it('busca con findUnique por el email tal cual, sin comodines ni mode insensitive', async () => {
+    const findUnique = jest.fn().mockResolvedValue(null);
+    const findFirst = jest.fn();
+    const repository = new UsuarioPrismaRepository({
+      usuario: { findUnique, findFirst },
+    } as unknown as PrismaService);
+
+    await expect(repository.findByEmail('%@rave.local')).resolves.toBeNull();
+
+    expect(findUnique).toHaveBeenCalledWith({ where: { email: '%@rave.local' }, include: { rol: true } });
+    expect(findFirst).not.toHaveBeenCalled();
+  });
+});
+
 describe('UsuarioPrismaRepository (email duplicado por carrera)', () => {
   let prisma: {
     rol: { findUniqueOrThrow: jest.Mock };
