@@ -21,6 +21,9 @@ import { LoginDto, LoginResponseDto } from '@application/dtos/auth.dto';
  */
 const HASH_SIN_USUARIO = '$2b$12$85.CwrDm9YyldYt3F./wleWbgIhHRB2cgmd62GS0ltdeipJyaT1j2';
 
+/** Longitud maxima del correo intentado que se guarda en la bitacora de LOGIN_FALLIDO. */
+const MAX_EMAIL_BITACORA = 100;
+
 @Injectable()
 export class LoginUseCase {
   constructor(
@@ -34,11 +37,13 @@ export class LoginUseCase {
     const usuario = await this.usuarioRepository.findByEmail(dto.email);
     if (!usuario || !usuario.activo) {
       await this.passwordHasher.comparar(dto.password, HASH_SIN_USUARIO);
+      await this.registrarFallido(dto.email, usuario?.id ?? null, ipAddress);
       throw new UnauthorizedException('Credenciales invalidas');
     }
 
     const passwordValida = await this.passwordHasher.comparar(dto.password, usuario.passwordHash);
     if (!passwordValida) {
+      await this.registrarFallido(dto.email, usuario.id, ipAddress);
       throw new UnauthorizedException('Credenciales invalidas');
     }
 
@@ -57,5 +62,25 @@ export class LoginUseCase {
       refreshToken: this.tokenService.generarRefreshToken(payload),
       usuario: { id: usuario.id, nombre: usuario.nombre, email: usuario.email, rol: usuario.rolNombre },
     };
+  }
+
+  /**
+   * Rastro de fuerza bruta: correo intentado (truncado) e IP del cliente, nunca la
+   * contrasena. Se registra en todas las ramas de fallo DESPUES de la comparacion bcrypt,
+   * asi que el tiempo de respuesta sigue sin revelar que correos son cuentas activas.
+   */
+  private async registrarFallido(
+    email: string,
+    usuarioId: string | null,
+    ipAddress: string | null,
+  ): Promise<void> {
+    await this.bitacoraRepository.registrar({
+      usuarioId: null,
+      accion: 'LOGIN_FALLIDO',
+      entidadAfectada: 'Usuario',
+      entidadId: usuarioId,
+      detalles: JSON.stringify({ email: email.slice(0, MAX_EMAIL_BITACORA) }),
+      ipAddress,
+    });
   }
 }

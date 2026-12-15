@@ -14,7 +14,12 @@ export class BloquearFraudeBoletoUseCase {
     @Inject(BITACORA_REPOSITORY) private readonly bitacoraRepository: BitacoraRepositoryPort,
   ) {}
 
-  async execute(boletoId: string, ejecutadoPorId: string, motivo: string | null): Promise<BoletoEntity> {
+  async execute(
+    boletoId: string,
+    ejecutadoPorId: string,
+    motivo: string | null,
+    ipAddress: string | null,
+  ): Promise<BoletoEntity> {
     const boleto = await this.boletoRepository.findById(boletoId);
     if (!boleto) {
       throw new NotFoundException('Boleto no encontrado');
@@ -39,7 +44,7 @@ export class BloquearFraudeBoletoUseCase {
       entidadAfectada: 'Boleto',
       entidadId: boleto.id,
       detalles: motivo,
-      ipAddress: null,
+      ipAddress,
     });
 
     return boleto;

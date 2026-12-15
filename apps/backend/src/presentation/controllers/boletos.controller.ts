@@ -6,10 +6,12 @@ import {
   ParseUUIDPipe,
   Patch,
   Query,
+  Req,
   StreamableFile,
   UseGuards,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
+import { Request } from 'express';
 import { BloquearFraudeDto, ConsultarBoletosQueryDto } from '@application/dtos/boletos.dto';
 import { ConsultarBoletosUseCase } from '@application/use-cases/boletos/consultar-boletos.use-case';
 import { CancelarBoletoUseCase } from '@application/use-cases/boletos/cancelar-boleto.use-case';
@@ -83,8 +85,9 @@ export class BoletosController {
   async cancelar(
     @Param('id', ParseUUIDPipe) id: string,
     @CurrentUser() usuario: TokenPayload,
+    @Req() req: Request,
   ): Promise<BoletoResponse> {
-    const boleto = await this.cancelarBoletoUseCase.execute(id, usuario.sub);
+    const boleto = await this.cancelarBoletoUseCase.execute(id, usuario.sub, req.ip ?? null);
     return aBoletoResponse(boleto);
   }
 
@@ -93,8 +96,9 @@ export class BoletosController {
   async reembolsar(
     @Param('id', ParseUUIDPipe) id: string,
     @CurrentUser() usuario: TokenPayload,
+    @Req() req: Request,
   ): Promise<BoletoResponse> {
-    const boleto = await this.reembolsarBoletoUseCase.execute(id, usuario.sub);
+    const boleto = await this.reembolsarBoletoUseCase.execute(id, usuario.sub, req.ip ?? null);
     return aBoletoResponse(boleto);
   }
 
@@ -104,8 +108,14 @@ export class BoletosController {
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: BloquearFraudeDto,
     @CurrentUser() usuario: TokenPayload,
+    @Req() req: Request,
   ): Promise<BoletoResponse> {
-    const boleto = await this.bloquearFraudeBoletoUseCase.execute(id, usuario.sub, dto.motivo ?? null);
+    const boleto = await this.bloquearFraudeBoletoUseCase.execute(
+      id,
+      usuario.sub,
+      dto.motivo ?? null,
+      req.ip ?? null,
+    );
     return aBoletoResponse(boleto);
   }
 }

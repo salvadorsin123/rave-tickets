@@ -34,17 +34,17 @@ const CASOS: [string, EstadoBoleto, Ejecutar][] = [
   [
     'CancelarBoletoUseCase',
     EstadoBoleto.CANCELADO,
-    (b, l) => new CancelarBoletoUseCase(b, l).execute('boleto-1', 'admin-1'),
+    (b, l) => new CancelarBoletoUseCase(b, l).execute('boleto-1', 'admin-1', '203.0.113.7'),
   ],
   [
     'ReembolsarBoletoUseCase',
     EstadoBoleto.REEMBOLSADO,
-    (b, l) => new ReembolsarBoletoUseCase(b, l).execute('boleto-1', 'admin-1'),
+    (b, l) => new ReembolsarBoletoUseCase(b, l).execute('boleto-1', 'admin-1', '203.0.113.7'),
   ],
   [
     'BloquearFraudeBoletoUseCase',
     EstadoBoleto.BLOQUEADO_POR_FRAUDE,
-    (b, l) => new BloquearFraudeBoletoUseCase(b, l).execute('boleto-1', 'admin-1', 'motivo'),
+    (b, l) => new BloquearFraudeBoletoUseCase(b, l).execute('boleto-1', 'admin-1', 'motivo', '203.0.113.7'),
   ],
 ];
 
@@ -78,6 +78,17 @@ describe.each(CASOS)('%s (concurrencia con escaneos)', (_nombre, estadoNuevo, ej
     );
     expect(boletoRepository.actualizarIngresoAtomico).not.toHaveBeenCalled();
     expect(bitacoraRepository.registrar).toHaveBeenCalledTimes(1);
+  });
+
+  // Antes quedaba ipAddress: null y no se podia atribuir la accion (V-17).
+  it('registra en bitacora la IP real del cliente', async () => {
+    boletoRepository.cambiarEstadoAtomico.mockResolvedValue(true);
+
+    await ejecutar(boletoRepository, bitacoraRepository);
+
+    expect(bitacoraRepository.registrar).toHaveBeenCalledWith(
+      expect.objectContaining({ usuarioId: 'admin-1', ipAddress: '203.0.113.7' }),
+    );
   });
 
   it('responde 409 y no registra en bitacora si un escaneo cambio el boleto entre la lectura y la escritura', async () => {

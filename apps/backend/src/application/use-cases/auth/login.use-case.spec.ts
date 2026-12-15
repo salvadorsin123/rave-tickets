@@ -87,6 +87,62 @@ describe('LoginUseCase', () => {
     expect(tokenService.generarAccessToken).not.toHaveBeenCalled();
   });
 
+  // Sin esto la fuerza bruta no dejaba rastro: los 401 se lanzaban antes de registrar (V-17).
+  it('registra LOGIN_FALLIDO con el correo y la IP, sin la contrasena, si la contrasena no coincide', async () => {
+    usuarioRepository.findByEmail.mockResolvedValue(crearUsuario());
+    passwordHasher.comparar.mockResolvedValue(false);
+
+    await expect(
+      useCase.execute({ email: 'ana@rave.local', password: 'secreta-123' }, '203.0.113.7'),
+    ).rejects.toBeInstanceOf(UnauthorizedException);
+
+    expect(bitacoraRepository.registrar).toHaveBeenCalledTimes(1);
+    const registro = bitacoraRepository.registrar.mock.calls[0][0];
+    expect(registro).toEqual(
+      expect.objectContaining({
+        usuarioId: null,
+        accion: 'LOGIN_FALLIDO',
+        entidadAfectada: 'Usuario',
+        entidadId: 'usuario-1',
+        ipAddress: '203.0.113.7',
+      }),
+    );
+    expect(registro.detalles).toContain('ana@rave.local');
+    expect(JSON.stringify(registro)).not.toContain('secreta-123');
+  });
+
+  it('registra LOGIN_FALLIDO tambien si el correo no existe, despues de la comparacion fija', async () => {
+    usuarioRepository.findByEmail.mockResolvedValue(null);
+    passwordHasher.comparar.mockResolvedValue(false);
+
+    await expect(
+      useCase.execute({ email: 'no-existe@rave.local', password: 'secreta-123' }, '203.0.113.7'),
+    ).rejects.toBeInstanceOf(UnauthorizedException);
+
+    expect(bitacoraRepository.registrar).toHaveBeenCalledWith(
+      expect.objectContaining({ accion: 'LOGIN_FALLIDO', entidadId: null, ipAddress: '203.0.113.7' }),
+    );
+    // El tiempo sigue siendo constante: misma comparacion bcrypt y el mismo registro que con
+    // una contrasena erronea, en el mismo orden.
+    expect(passwordHasher.comparar.mock.invocationCallOrder[0]).toBeLessThan(
+      bitacoraRepository.registrar.mock.invocationCallOrder[0],
+    );
+  });
+
+  it('trunca el correo intentado a 100 caracteres', async () => {
+    usuarioRepository.findByEmail.mockResolvedValue(null);
+    passwordHasher.comparar.mockResolvedValue(false);
+    const largo = `${'a'.repeat(300)}@rave.local`;
+
+    await expect(useCase.execute({ email: largo, password: 'x' }, null)).rejects.toBeInstanceOf(
+      UnauthorizedException,
+    );
+
+    const { detalles } = bitacoraRepository.registrar.mock.calls[0][0];
+    expect(detalles).toContain('a'.repeat(100));
+    expect(detalles).not.toContain('a'.repeat(101));
+  });
+
   it('lanza UnauthorizedException si la contrasena no coincide', async () => {
     usuarioRepository.findByEmail.mockResolvedValue(crearUsuario());
     passwordHasher.comparar.mockResolvedValue(false);

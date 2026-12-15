@@ -14,7 +14,7 @@ export class CancelarBoletoUseCase {
     @Inject(BITACORA_REPOSITORY) private readonly bitacoraRepository: BitacoraRepositoryPort,
   ) {}
 
-  async execute(boletoId: string, ejecutadoPorId: string): Promise<BoletoEntity> {
+  async execute(boletoId: string, ejecutadoPorId: string, ipAddress: string | null): Promise<BoletoEntity> {
     const boleto = await this.boletoRepository.findById(boletoId);
     if (!boleto) {
       throw new NotFoundException('Boleto no encontrado');
@@ -39,7 +39,7 @@ export class CancelarBoletoUseCase {
       entidadAfectada: 'Boleto',
       entidadId: boleto.id,
       detalles: null,
-      ipAddress: null,
+      ipAddress,
     });
 
     return boleto;
