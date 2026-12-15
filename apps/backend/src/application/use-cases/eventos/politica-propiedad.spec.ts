@@ -6,6 +6,7 @@ import {
   UsuarioRepositoryPort,
 } from '@application/ports/repositories.port';
 import { StorageServicePort } from '@application/ports/infrastructure.port';
+import { CrearEventoDto } from '@application/dtos/eventos.dto';
 import { EventoEntity } from '@domain/entities/evento.entity';
 import { UsuarioEntity } from '@domain/entities/usuario.entity';
 import { EstadoEvento } from '@domain/enums/estado-evento.enum';
@@ -131,10 +132,8 @@ describe('casos de uso de eventos con propiedad (S0)', () => {
 
   describe('CrearEventoUseCase', () => {
     it('el evento queda a nombre de quien lo crea', async () => {
-      await new CrearEventoUseCase(eventos).execute(
-        { nombre: 'Mio', fecha: new Date('2027-01-15T22:00:00Z') },
-        CREADOR_A.sub,
-      );
+      // Sin fecha a proposito: este test es de propiedad y no depende del tipo de fecha del DTO.
+      await new CrearEventoUseCase(eventos).execute({ nombre: 'Mio' } as CrearEventoDto, CREADOR_A.sub);
 
       expect(eventos.create).toHaveBeenCalledWith(expect.objectContaining({ creadoPorId: 'creador-a' }));
     });
