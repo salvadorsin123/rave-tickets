@@ -1,6 +1,7 @@
 import { Transform } from 'class-transformer';
 import {
   Equals,
+  IsAscii,
   IsEmail,
   IsInt,
   IsOptional,
@@ -12,7 +13,7 @@ import {
   MinLength,
   ValidateIf,
 } from 'class-validator';
-import { EMAIL_ASCII, NormalizarEmail } from './email.transform';
+import { EMAIL_ASCII, MENSAJE_EMAIL_ASCII, NormalizarEmail } from './email.transform';
 
 /**
  * Tope de personas por boleto: muy por encima de cualquier venta real de un boleto grupal
@@ -32,6 +33,7 @@ export class RegistrarVentaDto {
   @IsOptional()
   @NormalizarEmail()
   @IsEmail(EMAIL_ASCII)
+  @IsAscii(MENSAJE_EMAIL_ASCII)
   email?: string;
 
   @IsInt()

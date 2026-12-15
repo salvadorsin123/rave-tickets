@@ -1,6 +1,6 @@
-import { IsEmail, IsIn, IsString, MaxLength, MinLength, ValidateIf } from 'class-validator';
+import { IsAscii, IsEmail, IsIn, IsString, MaxLength, MinLength, ValidateIf } from 'class-validator';
 import { RolNombre } from '@domain/enums/rol.enum';
-import { EMAIL_ASCII, NormalizarEmail } from './email.transform';
+import { EMAIL_ASCII, MENSAJE_EMAIL_ASCII, NormalizarEmail } from './email.transform';
 
 export class CrearEscaneadorDto {
   @IsString()
@@ -10,6 +10,7 @@ export class CrearEscaneadorDto {
 
   @NormalizarEmail()
   @IsEmail(EMAIL_ASCII)
+  @IsAscii(MENSAJE_EMAIL_ASCII)
   email!: string;
 
   @IsString()
@@ -25,6 +26,7 @@ export class CrearAdminDto {
 
   @NormalizarEmail()
   @IsEmail(EMAIL_ASCII)
+  @IsAscii(MENSAJE_EMAIL_ASCII)
   email!: string;
 
   @IsString()
@@ -43,6 +45,7 @@ export class EditarUsuarioDto {
   @ValidateIf((_dto, valor) => valor !== undefined)
   @NormalizarEmail()
   @IsEmail(EMAIL_ASCII)
+  @IsAscii(MENSAJE_EMAIL_ASCII)
   email?: string;
 }
 

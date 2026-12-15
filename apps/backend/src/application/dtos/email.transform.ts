@@ -22,3 +22,12 @@ export const NormalizarEmail = (): PropertyDecorator =>
  * siempre de @IsEmail.
  */
 export const EMAIL_ASCII = { allow_utf8_local_part: false } as const;
+
+/**
+ * El dominio tambien en ASCII (V-32): @IsEmail acepta Unicode en el dominio, y "admin@r" + "a"
+ * cirilica + "ve.local" se ve igual que la cuenta real en la UI. Va como @IsAscii() junto a
+ * @IsEmail(EMAIL_ASCII), y se evalua ya normalizado (NFKC reduce a ASCII lo que tiene equivalente).
+ */
+export const MENSAJE_EMAIL_ASCII = {
+  message: 'email solo admite caracteres ASCII (sin acentos ni letras de otros alfabetos)',
+} as const;

@@ -67,4 +67,19 @@ describe.each([
   ])('rechaza con 400 la parte local no ASCII %p', async (email) => {
     await expect(validar(email)).rejects.toBeInstanceOf(BadRequestException);
   });
+
+  // V-32: el dominio tambien. Sin esto se creaban cuentas que en la UI se ven como la real.
+  it.each([
+    // "a" cirilica (U+0430) en el dominio.
+    'admin@rаve.local',
+    'admin@ravé.local',
+    // "e" y "o" cirilicas en dominio y TLD.
+    'admin@ravе.lоcal',
+  ])('rechaza con 400 el dominio no ASCII %p', async (email) => {
+    await expect(validar(email)).rejects.toBeInstanceOf(BadRequestException);
+  });
+
+  it.each(['pepe@sub.dominio.local', 'ana@rave.local'])('acepta el dominio ASCII %p', async (email) => {
+    expect((await validar(email)).email).toBe(email);
+  });
 });

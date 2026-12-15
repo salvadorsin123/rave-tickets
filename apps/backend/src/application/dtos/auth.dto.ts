@@ -1,9 +1,10 @@
-import { IsEmail, IsNotEmpty, IsString, MinLength } from 'class-validator';
-import { EMAIL_ASCII, NormalizarEmail } from './email.transform';
+import { IsAscii, IsEmail, IsNotEmpty, IsString, MinLength } from 'class-validator';
+import { EMAIL_ASCII, MENSAJE_EMAIL_ASCII, NormalizarEmail } from './email.transform';
 
 export class LoginDto {
   @NormalizarEmail()
   @IsEmail(EMAIL_ASCII)
+  @IsAscii(MENSAJE_EMAIL_ASCII)
   email!: string;
 
   @IsString()
