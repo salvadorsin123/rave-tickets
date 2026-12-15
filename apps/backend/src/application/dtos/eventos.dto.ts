@@ -7,6 +7,7 @@ import {
   IsString,
   IsUUID,
   Matches,
+  MaxLength,
   Min,
   MinLength,
 } from 'class-validator';
@@ -21,13 +22,17 @@ const CLAVE_FONDO = new RegExp(`^eventos-fondos/${UUID}\\.(jpg|png)$`);
 const MENSAJE_LOGO = 'logoUrl debe ser la clave devuelta por POST /eventos/logo';
 const MENSAJE_FONDO = 'imagenFondoUrl debe ser la clave devuelta por POST /eventos/fondo';
 
+// Limites de longitud = VarChar(n) de Evento en schema.prisma.
+
 export class CrearEventoDto {
   @IsString()
   @MinLength(2)
+  @MaxLength(150)
   nombre!: string;
 
   @IsOptional()
   @IsString()
+  @MaxLength(1000)
   descripcion?: string;
 
   @Type(() => Date)
@@ -36,16 +41,19 @@ export class CrearEventoDto {
 
   @IsOptional()
   @IsString()
+  @MaxLength(255)
   lugar?: string;
 
   @IsOptional()
   @IsString()
   @Matches(CLAVE_LOGO, { message: MENSAJE_LOGO })
+  @MaxLength(500)
   logoUrl?: string;
 
   @IsOptional()
   @IsString()
   @Matches(CLAVE_FONDO, { message: MENSAJE_FONDO })
+  @MaxLength(500)
   imagenFondoUrl?: string;
 
   @IsOptional()
@@ -58,10 +66,12 @@ export class EditarEventoDto {
   @IsOptional()
   @IsString()
   @MinLength(2)
+  @MaxLength(150)
   nombre?: string;
 
   @IsOptional()
   @IsString()
+  @MaxLength(1000)
   descripcion?: string;
 
   @IsOptional()
@@ -71,16 +81,19 @@ export class EditarEventoDto {
 
   @IsOptional()
   @IsString()
+  @MaxLength(255)
   lugar?: string;
 
   @IsOptional()
   @IsString()
   @Matches(CLAVE_LOGO, { message: MENSAJE_LOGO })
+  @MaxLength(500)
   logoUrl?: string;
 
   @IsOptional()
   @IsString()
   @Matches(CLAVE_FONDO, { message: MENSAJE_FONDO })
+  @MaxLength(500)
   imagenFondoUrl?: string;
 
   @IsOptional()

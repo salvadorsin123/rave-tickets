@@ -1,9 +1,10 @@
-import { IsEmail, IsEnum, IsOptional, IsString, MinLength } from 'class-validator';
+import { IsEmail, IsEnum, IsOptional, IsString, MaxLength, MinLength } from 'class-validator';
 import { RolNombre } from '@domain/enums/rol.enum';
 
 export class CrearEscaneadorDto {
   @IsString()
   @MinLength(2)
+  @MaxLength(150)
   nombre!: string;
 
   @IsEmail()
@@ -17,6 +18,7 @@ export class CrearEscaneadorDto {
 export class CrearAdminDto {
   @IsString()
   @MinLength(2)
+  @MaxLength(150)
   nombre!: string;
 
   @IsEmail()
@@ -31,6 +33,7 @@ export class EditarUsuarioDto {
   @IsOptional()
   @IsString()
   @MinLength(2)
+  @MaxLength(150)
   nombre?: string;
 
   @IsOptional()

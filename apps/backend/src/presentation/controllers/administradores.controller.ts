@@ -5,6 +5,7 @@ import {
   HttpCode,
   HttpStatus,
   Param,
+  ParseUUIDPipe,
   Patch,
   Post,
   Req,
@@ -94,7 +95,7 @@ export class AdministradoresController {
   @Patch(':id')
   @SinAuditoriaGenerica()
   async editar(
-    @Param('id') id: string,
+    @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: EditarUsuarioDto,
     @CurrentUser() usuario: TokenPayload,
     @Req() req: Request,
@@ -114,7 +115,7 @@ export class AdministradoresController {
   @Roles(RolNombre.SUPER_ADMIN)
   @SinAuditoriaGenerica()
   async desactivar(
-    @Param('id') id: string,
+    @Param('id', ParseUUIDPipe) id: string,
     @CurrentUser() usuario: TokenPayload,
     @Req() req: Request,
   ): Promise<void> {
@@ -130,7 +131,7 @@ export class AdministradoresController {
   @Roles(RolNombre.SUPER_ADMIN)
   @SinAuditoriaGenerica()
   async reactivar(
-    @Param('id') id: string,
+    @Param('id', ParseUUIDPipe) id: string,
     @CurrentUser() usuario: TokenPayload,
     @Req() req: Request,
   ): Promise<void> {
@@ -145,7 +146,7 @@ export class AdministradoresController {
   @Roles(RolNombre.SUPER_ADMIN)
   @SinAuditoriaGenerica()
   async cambiarRol(
-    @Param('id') id: string,
+    @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: CambiarRolDto,
     @CurrentUser() usuario: TokenPayload,
     @Req() req: Request,
@@ -162,7 +163,7 @@ export class AdministradoresController {
   @Roles(RolNombre.SUPER_ADMIN)
   @SinAuditoriaGenerica()
   async restablecerPassword(
-    @Param('id') id: string,
+    @Param('id', ParseUUIDPipe) id: string,
     @CurrentUser() usuario: TokenPayload,
     @Req() req: Request,
   ): Promise<RestablecerPasswordResponseDto> {

@@ -5,6 +5,7 @@ import {
   HttpCode,
   HttpStatus,
   Param,
+  ParseUUIDPipe,
   Patch,
   Post,
   Req,
@@ -82,7 +83,7 @@ export class UsuariosController {
   @Patch(':id')
   @SinAuditoriaGenerica()
   async editar(
-    @Param('id') id: string,
+    @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: EditarUsuarioDto,
     @CurrentUser() usuario: TokenPayload,
     @Req() req: Request,
@@ -101,7 +102,7 @@ export class UsuariosController {
   @HttpCode(HttpStatus.NO_CONTENT)
   @SinAuditoriaGenerica()
   async desactivar(
-    @Param('id') id: string,
+    @Param('id', ParseUUIDPipe) id: string,
     @CurrentUser() usuario: TokenPayload,
     @Req() req: Request,
   ): Promise<void> {
@@ -116,7 +117,7 @@ export class UsuariosController {
   @HttpCode(HttpStatus.NO_CONTENT)
   @SinAuditoriaGenerica()
   async reactivar(
-    @Param('id') id: string,
+    @Param('id', ParseUUIDPipe) id: string,
     @CurrentUser() usuario: TokenPayload,
     @Req() req: Request,
   ): Promise<void> {
@@ -130,7 +131,7 @@ export class UsuariosController {
   @Patch(':id/restablecer-password')
   @SinAuditoriaGenerica()
   async restablecerPassword(
-    @Param('id') id: string,
+    @Param('id', ParseUUIDPipe) id: string,
     @CurrentUser() usuario: TokenPayload,
     @Req() req: Request,
   ): Promise<RestablecerPasswordResponseDto> {
@@ -142,7 +143,7 @@ export class UsuariosController {
   }
 
   @Get(':id/actividad')
-  async actividad(@Param('id') id: string) {
+  async actividad(@Param('id', ParseUUIDPipe) id: string) {
     return this.consultarActividadEscaneadorUseCase.execute(id);
   }
 }

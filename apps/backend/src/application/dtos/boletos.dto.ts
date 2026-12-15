@@ -1,9 +1,11 @@
-import { IsEnum, IsOptional, IsString, IsUUID } from 'class-validator';
+import { IsEnum, IsOptional, IsString, IsUUID, MaxLength } from 'class-validator';
 import { EstadoBoleto } from '@domain/enums/estado-boleto.enum';
 
 export class BloquearFraudeDto {
   @IsOptional()
+  /** Va a BitacoraAuditoria.detalles (Text): el tope solo evita textos desmedidos. */
   @IsString()
+  @MaxLength(1000)
   motivo?: string;
 }
 

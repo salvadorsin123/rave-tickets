@@ -5,6 +5,7 @@ import {
   HttpCode,
   HttpStatus,
   Param,
+  ParseUUIDPipe,
   Patch,
   Post,
   Put,
@@ -72,25 +73,25 @@ export class EventosController {
   }
 
   @Get(':id')
-  async obtener(@Param('id') id: string): Promise<EventoEntity> {
+  async obtener(@Param('id', ParseUUIDPipe) id: string): Promise<EventoEntity> {
     return this.consultarEventosUseCase.obtenerPorId(id);
   }
 
   @Get(':id/logo')
-  async obtenerLogo(@Param('id') id: string): Promise<StreamableFile> {
+  async obtenerLogo(@Param('id', ParseUUIDPipe) id: string): Promise<StreamableFile> {
     const { contenido, contentType } = await this.obtenerLogoEventoUseCase.execute(id);
     return new StreamableFile(contenido, { type: contentType });
   }
 
   @Get(':id/fondo')
-  async obtenerFondo(@Param('id') id: string): Promise<StreamableFile> {
+  async obtenerFondo(@Param('id', ParseUUIDPipe) id: string): Promise<StreamableFile> {
     const { contenido, contentType } = await this.obtenerFondoEventoUseCase.execute(id);
     return new StreamableFile(contenido, { type: contentType });
   }
 
   @Roles(RolNombre.ADMIN)
   @Get(':id/escaneadores')
-  async listarEscaneadores(@Param('id') id: string): Promise<{ escaneadorIds: string[] }> {
+  async listarEscaneadores(@Param('id', ParseUUIDPipe) id: string): Promise<{ escaneadorIds: string[] }> {
     return this.asignarEscaneadoresUseCase.listar(id);
   }
 
@@ -98,7 +99,7 @@ export class EventosController {
   @Roles(RolNombre.ADMIN)
   @Put(':id/escaneadores')
   async asignarEscaneadores(
-    @Param('id') id: string,
+    @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: AsignarEscaneadoresDto,
   ): Promise<{ escaneadorIds: string[] }> {
     return this.asignarEscaneadoresUseCase.execute(id, dto.escaneadorIds);
@@ -128,13 +129,13 @@ export class EventosController {
 
   @Roles(RolNombre.ADMIN)
   @Patch(':id')
-  async editar(@Param('id') id: string, @Body() dto: EditarEventoDto): Promise<EventoEntity> {
+  async editar(@Param('id', ParseUUIDPipe) id: string, @Body() dto: EditarEventoDto): Promise<EventoEntity> {
     return this.editarEventoUseCase.execute(id, dto);
   }
 
   @Roles(RolNombre.ADMIN)
   @Patch(':id/cerrar')
-  async cerrar(@Param('id') id: string): Promise<EventoEntity> {
+  async cerrar(@Param('id', ParseUUIDPipe) id: string): Promise<EventoEntity> {
     return this.cerrarEventoUseCase.execute(id);
   }
 
@@ -143,7 +144,10 @@ export class EventosController {
   // Sin esto, Nest responde 201 con body vacio; el cliente intenta parsear ese body como JSON
   // (solo el caso 204 se trata como "sin body" en apiClient) y lanza un error falso.
   @HttpCode(HttpStatus.NO_CONTENT)
-  async duplicarConfiguracion(@Param('id') id: string, @Body() dto: DuplicarConfiguracionDto): Promise<void> {
+  async duplicarConfiguracion(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: DuplicarConfiguracionDto,
+  ): Promise<void> {
     await this.duplicarConfiguracionUseCase.execute(id, dto.eventoDestinoId);
   }
 }

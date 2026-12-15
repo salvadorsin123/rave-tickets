@@ -1,4 +1,14 @@
-import { Body, Controller, Get, Param, Patch, Query, StreamableFile, UseGuards } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  Param,
+  ParseUUIDPipe,
+  Patch,
+  Query,
+  StreamableFile,
+  UseGuards,
+} from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { BloquearFraudeDto, ConsultarBoletosQueryDto } from '@application/dtos/boletos.dto';
 import { ConsultarBoletosUseCase } from '@application/use-cases/boletos/consultar-boletos.use-case';
@@ -60,7 +70,7 @@ export class BoletosController {
   }
 
   @Get(':id/pdf')
-  async descargarPdf(@Param('id') id: string): Promise<StreamableFile> {
+  async descargarPdf(@Param('id', ParseUUIDPipe) id: string): Promise<StreamableFile> {
     const { contenido, nombreArchivo } = await this.obtenerPdfBoletoUseCase.execute(id);
     return new StreamableFile(contenido, {
       type: 'application/pdf',
@@ -70,14 +80,20 @@ export class BoletosController {
 
   @Patch(':id/cancelar')
   @SinAuditoriaGenerica()
-  async cancelar(@Param('id') id: string, @CurrentUser() usuario: TokenPayload): Promise<BoletoResponse> {
+  async cancelar(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() usuario: TokenPayload,
+  ): Promise<BoletoResponse> {
     const boleto = await this.cancelarBoletoUseCase.execute(id, usuario.sub);
     return aBoletoResponse(boleto);
   }
 
   @Patch(':id/reembolsar')
   @SinAuditoriaGenerica()
-  async reembolsar(@Param('id') id: string, @CurrentUser() usuario: TokenPayload): Promise<BoletoResponse> {
+  async reembolsar(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() usuario: TokenPayload,
+  ): Promise<BoletoResponse> {
     const boleto = await this.reembolsarBoletoUseCase.execute(id, usuario.sub);
     return aBoletoResponse(boleto);
   }
@@ -85,7 +101,7 @@ export class BoletosController {
   @Patch(':id/bloquear-fraude')
   @SinAuditoriaGenerica()
   async bloquearFraude(
-    @Param('id') id: string,
+    @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: BloquearFraudeDto,
     @CurrentUser() usuario: TokenPayload,
   ): Promise<BoletoResponse> {

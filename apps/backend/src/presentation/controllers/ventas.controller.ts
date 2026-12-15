@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, Post, Query, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Param, ParseUUIDPipe, Post, Query, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { IsOptional, IsUUID } from 'class-validator';
 import { RegistrarVentaDto } from '@application/dtos/ventas.dto';
@@ -38,7 +38,7 @@ export class VentasController {
   }
 
   @Get(':id')
-  async obtener(@Param('id') id: string): Promise<VentaEntity> {
+  async obtener(@Param('id', ParseUUIDPipe) id: string): Promise<VentaEntity> {
     return this.consultarVentasUseCase.obtenerPorId(id);
   }
 

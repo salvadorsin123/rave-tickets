@@ -1,4 +1,5 @@
 import { EstadoEvento } from '../enums/estado-evento.enum';
+import { ReglaDeNegocioError } from '../errors/regla-de-negocio.error';
 
 export class EventoEntity {
   constructor(
@@ -22,14 +23,14 @@ export class EventoEntity {
 
   cerrar(): void {
     if (this.estado === EstadoEvento.CERRADO) {
-      throw new Error('El evento ya esta cerrado');
+      throw new ReglaDeNegocioError('El evento ya esta cerrado');
     }
     this.estado = EstadoEvento.CERRADO;
   }
 
   asegurarPermiteVentas(): void {
     if (!this.estaActivo()) {
-      throw new Error('No se pueden registrar ventas en un evento cerrado');
+      throw new ReglaDeNegocioError('No se pueden registrar ventas en un evento cerrado');
     }
   }
 }
