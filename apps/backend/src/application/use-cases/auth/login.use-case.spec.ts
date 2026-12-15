@@ -62,6 +62,31 @@ describe('LoginUseCase', () => {
     );
   });
 
+  // Sin la comparacion, el 401 de un correo inexistente salia antes de bcrypt (~7 ms frente a
+  // ~220 ms) y el tiempo de respuesta revelaba que correos son cuentas activas (V-11).
+  it('compara igualmente contra un hash fijo si el usuario no existe', async () => {
+    usuarioRepository.findByEmail.mockResolvedValue(null);
+    passwordHasher.comparar.mockResolvedValue(false);
+
+    await expect(
+      useCase.execute({ email: 'no-existe@rave.local', password: 'x' }, null),
+    ).rejects.toBeInstanceOf(UnauthorizedException);
+    expect(passwordHasher.comparar).toHaveBeenCalledTimes(1);
+    expect(passwordHasher.comparar).toHaveBeenCalledWith('x', expect.stringMatching(/^\$2[aby]\$12\$.{53}$/));
+  });
+
+  it('compara igualmente contra un hash fijo si el usuario esta inactivo, sin usar el suyo', async () => {
+    usuarioRepository.findByEmail.mockResolvedValue(crearUsuario(false));
+    passwordHasher.comparar.mockResolvedValue(true);
+
+    await expect(useCase.execute({ email: 'ana@rave.local', password: 'x' }, null)).rejects.toBeInstanceOf(
+      UnauthorizedException,
+    );
+    expect(passwordHasher.comparar).toHaveBeenCalledTimes(1);
+    expect(passwordHasher.comparar).not.toHaveBeenCalledWith('x', 'hash-almacenado');
+    expect(tokenService.generarAccessToken).not.toHaveBeenCalled();
+  });
+
   it('lanza UnauthorizedException si la contrasena no coincide', async () => {
     usuarioRepository.findByEmail.mockResolvedValue(crearUsuario());
     passwordHasher.comparar.mockResolvedValue(false);

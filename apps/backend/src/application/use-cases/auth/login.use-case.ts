@@ -13,6 +13,14 @@ import {
 } from '@application/ports/infrastructure.port';
 import { LoginDto, LoginResponseDto } from '@application/dtos/auth.dto';
 
+/**
+ * Hash bcrypt (costo 12, el mismo del hasher) de una contrasena aleatoria que se descarto
+ * al generarlo: ninguna contrasena coincide con el. Se compara contra el cuando el usuario
+ * no existe o esta inactivo para que el 401 tarde lo mismo que con una contrasena erronea
+ * y el tiempo de respuesta no revele que correos son cuentas activas.
+ */
+const HASH_SIN_USUARIO = '$2b$12$85.CwrDm9YyldYt3F./wleWbgIhHRB2cgmd62GS0ltdeipJyaT1j2';
+
 @Injectable()
 export class LoginUseCase {
   constructor(
@@ -25,6 +33,7 @@ export class LoginUseCase {
   async execute(dto: LoginDto, ipAddress: string | null): Promise<LoginResponseDto> {
     const usuario = await this.usuarioRepository.findByEmail(dto.email);
     if (!usuario || !usuario.activo) {
+      await this.passwordHasher.comparar(dto.password, HASH_SIN_USUARIO);
       throw new UnauthorizedException('Credenciales invalidas');
     }
 
