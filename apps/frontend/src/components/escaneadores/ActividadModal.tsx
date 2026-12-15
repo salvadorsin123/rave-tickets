@@ -17,6 +17,8 @@ const RESULTADO_LABEL: Record<string, string> = {
   SinIngresos: 'Sin ingresos',
   OtroEvento: 'Otro evento',
   EventoCerrado: 'Evento cerrado',
+  ReingresoNoPermitido: 'Sin reingreso',
+  LimiteReingresos: 'Límite de reingresos',
 };
 
 const TIPO_LABEL: Record<string, string> = {

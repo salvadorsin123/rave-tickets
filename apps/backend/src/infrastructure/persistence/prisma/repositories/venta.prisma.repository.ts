@@ -136,6 +136,7 @@ export class VentaPrismaRepository implements VentaRepositoryPort {
       row.pdfUrl,
       row.createdAt,
       row.updatedAt,
+      row.salidasRegistradas,
     );
   }
 }

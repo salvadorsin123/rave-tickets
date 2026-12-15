@@ -25,6 +25,8 @@ export interface EventoEntity {
   imagenFondoUrl: string | null;
   estado: EstadoEvento;
   precioBase: number | null;
+  permiteReingreso: boolean;
+  maxReingresos: number | null;
   creadoPorId: string;
   createdAt: string;
   updatedAt: string;

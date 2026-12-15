@@ -15,6 +15,7 @@ import {
 } from '@application/ports/repositories.port';
 import { ResultadoValidacionDto, ValidarSalidaDto } from '@application/dtos/escaneos.dto';
 import { BoletoEntity } from '@domain/entities/boleto.entity';
+import { EventoEntity } from '@domain/entities/evento.entity';
 import { ESTADOS_TERMINALES } from '@domain/enums/estado-boleto.enum';
 import { ResultadoEscaneo } from '@domain/enums/resultado-escaneo.enum';
 import { TipoEscaneo } from '@domain/enums/tipo-escaneo.enum';
@@ -29,6 +30,8 @@ const MAX_REINTENTOS_CONCURRENCIA = 3;
  * liberando cupo para que puedan volver a validarse por la entrada mas adelante.
  * No interfiere con el flujo de validar-entrada: solo decrementa personasIngresadas.
  * Igual que la entrada, exige evento activo, escaneador asignado y boleto de ese evento.
+ * Respeta el control de reingreso del evento (V-16): si no lo permite, no registra salidas;
+ * si tiene limite, no registra mas de maxReingresos salidas por boleto.
  */
 @Injectable()
 export class ValidarSalidaUseCase {
@@ -66,14 +69,14 @@ export class ValidarSalidaUseCase {
       };
     }
 
-    const resultado = await this.validarBoleto(dto, contexto, evento.id);
+    const resultado = await this.validarBoleto(dto, contexto, evento);
     return { ...resultado, evento: { id: evento.id, nombre: evento.nombre } };
   }
 
   private async validarBoleto(
     dto: ValidarSalidaDto,
     contexto: ContextoEscaneo,
-    eventoId: string,
+    evento: EventoEntity,
   ): Promise<ResultadoValidacionDto> {
     const boleto = await this.boletoRepository.findById(dto.uuid);
 
@@ -95,13 +98,21 @@ export class ValidarSalidaUseCase {
       return { resultado: ResultadoEscaneo.INVALIDO, mensaje: 'QR NO VALIDO' };
     }
 
-    if (boleto.eventoId !== eventoId) {
+    if (boleto.eventoId !== evento.id) {
       await this.registrarEscaneo(boleto.id, contexto, 0, ResultadoEscaneo.OTRO_EVENTO);
       return { resultado: ResultadoEscaneo.OTRO_EVENTO, mensaje: 'BOLETO DE OTRO EVENTO' };
     }
 
     if (ESTADOS_TERMINALES.has(boleto.estado)) {
       return this.responderFraude(boleto, contexto);
+    }
+
+    if (!evento.permiteReingreso) {
+      await this.registrarEscaneo(boleto.id, contexto, 0, ResultadoEscaneo.REINGRESO_NO_PERMITIDO);
+      return {
+        resultado: ResultadoEscaneo.REINGRESO_NO_PERMITIDO,
+        mensaje: 'ESTE EVENTO NO PERMITE REINGRESO, NO SE REGISTRAN SALIDAS',
+      };
     }
 
     if (boleto.personasIngresadas <= 0) {
@@ -112,13 +123,25 @@ export class ValidarSalidaUseCase {
       };
     }
 
+    if (boleto.alcanzoLimiteDeSalidas(evento.maxReingresos)) {
+      return this.responderLimiteReingresos(boleto, contexto);
+    }
+
     const cantidadSalen = Math.min(dto.personasSalen ?? boleto.personasIngresadas, boleto.personasIngresadas);
-    const boletoActualizado = await this.registrarSalidaConReintentos(boleto, cantidadSalen);
+    const boletoActualizado = await this.registrarSalidaConReintentos(
+      boleto,
+      cantidadSalen,
+      evento.maxReingresos,
+    );
     if (!boletoActualizado) {
       const recargado = await this.recargar(boleto.id);
       // Perdio la carrera: si fue contra una cancelacion/reembolso/bloqueo es fraude, no "sin ingresos".
       if (ESTADOS_TERMINALES.has(recargado.estado)) {
         return this.responderFraude(recargado, contexto);
+      }
+      // O contra otra salida simultanea que gasto la ultima permitida.
+      if (recargado.alcanzoLimiteDeSalidas(evento.maxReingresos)) {
+        return this.responderLimiteReingresos(recargado, contexto);
       }
       await this.registrarEscaneo(recargado.id, contexto, 0, ResultadoEscaneo.SIN_INGRESOS);
       return {
@@ -151,11 +174,16 @@ export class ValidarSalidaUseCase {
   private async registrarSalidaConReintentos(
     boletoInicial: BoletoEntity,
     cantidadSalen: number,
+    maxSalidas: number | null,
   ): Promise<BoletoEntity | null> {
     let boletoActual = boletoInicial;
 
     for (let intento = 0; intento < MAX_REINTENTOS_CONCURRENCIA; intento++) {
-      if (boletoActual.personasIngresadas <= 0 || ESTADOS_TERMINALES.has(boletoActual.estado)) {
+      if (
+        boletoActual.personasIngresadas <= 0 ||
+        ESTADOS_TERMINALES.has(boletoActual.estado) ||
+        boletoActual.alcanzoLimiteDeSalidas(maxSalidas)
+      ) {
         return null;
       }
 
@@ -168,6 +196,7 @@ export class ValidarSalidaUseCase {
         personasIngresadasEsperadas,
         copia.personasIngresadas,
         copia.estado,
+        { maxSalidas },
       );
 
       if (aplicado) {
@@ -188,6 +217,17 @@ export class ValidarSalidaUseCase {
     return {
       resultado: ResultadoEscaneo.FRAUDE,
       mensaje: `Boleto en estado ${boleto.estado}, no admite salida`,
+    };
+  }
+
+  private async responderLimiteReingresos(
+    boleto: BoletoEntity,
+    contexto: ContextoEscaneo,
+  ): Promise<ResultadoValidacionDto> {
+    await this.registrarEscaneo(boleto.id, contexto, 0, ResultadoEscaneo.LIMITE_REINGRESOS);
+    return {
+      resultado: ResultadoEscaneo.LIMITE_REINGRESOS,
+      mensaje: 'EL BOLETO YA ALCANZO EL LIMITE DE REINGRESOS DEL EVENTO',
     };
   }
 
@@ -237,6 +277,7 @@ export class ValidarSalidaUseCase {
       boleto.pdfUrl,
       boleto.createdAt,
       boleto.updatedAt,
+      boleto.salidasRegistradas,
     );
   }
 }

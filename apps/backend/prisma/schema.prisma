@@ -72,6 +72,10 @@ model Evento {
   imagenFondoUrl String? @db.VarChar(500)
   estado      String   @db.VarChar(20)
   precioBase  Decimal? @db.Decimal(10, 2)
+  // Salida con reingreso: si es false, la puerta no registra salidas (no se libera cupo).
+  // maxReingresos limita las salidas registradas por boleto; null = sin limite.
+  permiteReingreso Boolean @default(true)
+  maxReingresos    Int?
   creadoPorId String   @db.Uuid
   creadoPor   Usuario  @relation("EventoCreadoPor", fields: [creadoPorId], references: [id], onDelete: NoAction, onUpdate: NoAction)
   createdAt   DateTime @default(now())
@@ -129,6 +133,8 @@ model Boleto {
   tokenValidacionHash String   @unique @db.VarChar(255)
   personasCompradas   Int
   personasIngresadas  Int      @default(0)
+  // Escaneos de salida aplicados; se compara con Evento.maxReingresos en el mismo CAS.
+  salidasRegistradas  Int      @default(0)
   estado              String   @db.VarChar(30)
   pdfUrl              String?  @db.VarChar(500)
   createdAt           DateTime @default(now())

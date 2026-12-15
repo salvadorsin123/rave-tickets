@@ -16,6 +16,8 @@ export class CrearEventoUseCase {
       logoUrl: dto.logoUrl ?? null,
       imagenFondoUrl: dto.imagenFondoUrl ?? null,
       precioBase: dto.precioBase ?? null,
+      permiteReingreso: dto.permiteReingreso ?? true,
+      maxReingresos: dto.maxReingresos ?? null,
       creadoPorId,
     });
   }

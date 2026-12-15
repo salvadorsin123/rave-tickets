@@ -42,6 +42,8 @@ export interface CrearEventoData {
   logoUrl: string | null;
   imagenFondoUrl: string | null;
   precioBase: number | null;
+  permiteReingreso: boolean;
+  maxReingresos: number | null;
   creadoPorId: string;
 }
 
@@ -136,12 +138,16 @@ export interface BoletoRepositoryPort {
    * bloqueado); el llamador debe reintentar releyendo el boleto. Sirve tanto
    * para incrementos (entrada) como decrementos (salida): el metodo solo
    * escribe el valor absoluto `nuevasPersonasIngresadas` que el llamador calculo.
+   * Con `salida` es una salida: incrementa salidasRegistradas en la misma escritura y, si
+   * `maxSalidas` no es null, solo aplica si salidasRegistradas < maxSalidas (devuelve false
+   * si otra salida concurrente ya alcanzo el limite).
    */
   actualizarIngresoAtomico(
     boletoId: string,
     personasIngresadasEsperadas: number,
     nuevasPersonasIngresadas: number,
     nuevoEstado: EstadoBoleto,
+    salida?: { maxSalidas: number | null },
   ): Promise<boolean>;
 }
 

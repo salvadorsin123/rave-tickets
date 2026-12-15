@@ -23,6 +23,7 @@ const TOKEN_HASH = TokenValidacion.hashear(TOKEN_PLANO);
 interface BoletoOverrides {
   personasIngresadas?: number;
   estado?: EstadoBoleto;
+  salidasRegistradas?: number;
 }
 
 function crearBoleto(overrides: BoletoOverrides = {}): BoletoEntity {
@@ -38,12 +39,17 @@ function crearBoleto(overrides: BoletoOverrides = {}): BoletoEntity {
     null,
     new Date('2026-01-01T00:00:00Z'),
     new Date('2026-01-01T00:00:00Z'),
+    overrides.salidasRegistradas ?? 0,
   );
 }
 
 const EVENTO_ID = 'evento-1';
 
-function crearEvento(estado: EstadoEvento = EstadoEvento.ACTIVO, id: string = EVENTO_ID): EventoEntity {
+function crearEvento(
+  estado: EstadoEvento = EstadoEvento.ACTIVO,
+  id: string = EVENTO_ID,
+  reingreso: { permiteReingreso?: boolean; maxReingresos?: number | null } = {},
+): EventoEntity {
   return new EventoEntity(
     id,
     'Evento de prueba',
@@ -57,6 +63,8 @@ function crearEvento(estado: EstadoEvento = EstadoEvento.ACTIVO, id: string = EV
     'admin-1',
     new Date('2026-01-01T00:00:00Z'),
     new Date('2026-01-01T00:00:00Z'),
+    reingreso.permiteReingreso ?? true,
+    reingreso.maxReingresos ?? null,
   );
 }
 
@@ -178,6 +186,7 @@ describe('ValidarSalidaUseCase', () => {
       1,
       0,
       EstadoBoleto.PENDIENTE,
+      { maxSalidas: null },
     );
   });
 
@@ -324,6 +333,136 @@ describe('ValidarSalidaUseCase', () => {
 
       expect(resultado.resultado).toBe(ResultadoEscaneo.SALIDA_VALIDA);
       expect(resultado.evento).toEqual({ id: EVENTO_ID, nombre: 'Evento de prueba' });
+    });
+  });
+
+  describe('control de reingreso (V-16)', () => {
+    const DTO = { eventoId: EVENTO_ID, uuid: 'boleto-1', token: TOKEN_PLANO, personasSalen: 1 };
+
+    it('rechaza la salida si el evento no permite reingreso, sin tocar el boleto', async () => {
+      eventoRepository.findById.mockResolvedValue(
+        crearEvento(EstadoEvento.ACTIVO, EVENTO_ID, { permiteReingreso: false }),
+      );
+      boletoRepository.findById.mockResolvedValue(crearBoleto({ personasIngresadas: 1 }));
+
+      const resultado = await useCase.execute(DTO, CONTEXTO);
+
+      expect(resultado.resultado).toBe(ResultadoEscaneo.REINGRESO_NO_PERMITIDO);
+      expect(boletoRepository.actualizarIngresoAtomico).not.toHaveBeenCalled();
+      expect(escaneoRepository.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          boletoId: 'boleto-1',
+          resultado: ResultadoEscaneo.REINGRESO_NO_PERMITIDO,
+          personasIngresadasEnEsteEscaneo: 0,
+        }),
+      );
+      expect(bitacoraRepository.registrar).toHaveBeenCalledWith(
+        expect.objectContaining({ accion: 'ESCANEO_SALIDA_REINGRESONOPERMITIDO' }),
+      );
+    });
+
+    it('con limite 1 deja pasar la primera salida y exige el limite en el CAS', async () => {
+      eventoRepository.findById.mockResolvedValue(
+        crearEvento(EstadoEvento.ACTIVO, EVENTO_ID, { maxReingresos: 1 }),
+      );
+      boletoRepository.findById.mockResolvedValue(
+        crearBoleto({ personasIngresadas: 1, salidasRegistradas: 0 }),
+      );
+      boletoRepository.actualizarIngresoAtomico.mockResolvedValue(true);
+
+      const resultado = await useCase.execute(DTO, CONTEXTO);
+
+      expect(resultado.resultado).toBe(ResultadoEscaneo.SALIDA_VALIDA);
+      expect(boletoRepository.actualizarIngresoAtomico).toHaveBeenCalledWith(
+        'boleto-1',
+        1,
+        0,
+        EstadoBoleto.PENDIENTE,
+        { maxSalidas: 1 },
+      );
+    });
+
+    it('con limite 1 rechaza la segunda salida del mismo boleto', async () => {
+      eventoRepository.findById.mockResolvedValue(
+        crearEvento(EstadoEvento.ACTIVO, EVENTO_ID, { maxReingresos: 1 }),
+      );
+      boletoRepository.findById.mockResolvedValue(
+        crearBoleto({ personasIngresadas: 1, salidasRegistradas: 1 }),
+      );
+
+      const resultado = await useCase.execute(DTO, CONTEXTO);
+
+      expect(resultado.resultado).toBe(ResultadoEscaneo.LIMITE_REINGRESOS);
+      expect(boletoRepository.actualizarIngresoAtomico).not.toHaveBeenCalled();
+      expect(escaneoRepository.create).toHaveBeenCalledWith(
+        expect.objectContaining({ resultado: ResultadoEscaneo.LIMITE_REINGRESOS }),
+      );
+      expect(bitacoraRepository.registrar).toHaveBeenCalledWith(
+        expect.objectContaining({ accion: 'ESCANEO_SALIDA_LIMITEREINGRESOS' }),
+      );
+    });
+
+    it('si pierde el CAS porque otra salida alcanzo el limite, responde LIMITE_REINGRESOS', async () => {
+      eventoRepository.findById.mockResolvedValue(
+        crearEvento(EstadoEvento.ACTIVO, EVENTO_ID, { maxReingresos: 1 }),
+      );
+      // Leyo el boleto con 2 dentro y 0 salidas; al releer, otra salida ya gasto la unica permitida.
+      boletoRepository.findById
+        .mockResolvedValueOnce(crearBoleto({ personasIngresadas: 2, estado: EstadoBoleto.UTILIZADO }))
+        .mockResolvedValue(crearBoleto({ personasIngresadas: 1, salidasRegistradas: 1 }));
+      boletoRepository.actualizarIngresoAtomico.mockResolvedValue(false);
+
+      const resultado = await useCase.execute(DTO, CONTEXTO);
+
+      expect(resultado.resultado).toBe(ResultadoEscaneo.LIMITE_REINGRESOS);
+      expect(boletoRepository.actualizarIngresoAtomico).toHaveBeenCalledTimes(1);
+      expect(escaneoRepository.create).not.toHaveBeenCalledWith(
+        expect.objectContaining({ resultado: ResultadoEscaneo.SIN_INGRESOS }),
+      );
+    });
+
+    it('salidas simultaneas con limite 1 no exceden el limite (CAS simulado en memoria)', async () => {
+      eventoRepository.findById.mockResolvedValue(
+        crearEvento(EstadoEvento.ACTIVO, EVENTO_ID, { maxReingresos: 1 }),
+      );
+      // Fila simulada: el CAS solo aplica si personasIngresadas coincide y, con limite,
+      // si salidasRegistradas < maxSalidas, igual que el where del repositorio.
+      const fila = { personasIngresadas: 2, estado: EstadoBoleto.UTILIZADO, salidasRegistradas: 0 };
+      boletoRepository.findById.mockImplementation(async () => crearBoleto({ ...fila }));
+      boletoRepository.actualizarIngresoAtomico.mockImplementation(
+        async (_id, esperadas, nuevas, nuevoEstado, salida) => {
+          await Promise.resolve();
+          if (fila.personasIngresadas !== esperadas) return false;
+          if (salida && salida.maxSalidas !== null && fila.salidasRegistradas >= salida.maxSalidas)
+            return false;
+          fila.personasIngresadas = nuevas;
+          fila.estado = nuevoEstado;
+          if (salida) fila.salidasRegistradas += 1;
+          return true;
+        },
+      );
+
+      const resultados = await Promise.all(Array.from({ length: 5 }, () => useCase.execute(DTO, CONTEXTO)));
+
+      const validas = resultados.filter((r) => r.resultado === ResultadoEscaneo.SALIDA_VALIDA);
+      expect(validas).toHaveLength(1);
+      expect(resultados.filter((r) => r.resultado === ResultadoEscaneo.LIMITE_REINGRESOS)).toHaveLength(4);
+      expect(fila).toEqual({
+        personasIngresadas: 1,
+        estado: EstadoBoleto.PARCIALMENTE_UTILIZADO,
+        salidasRegistradas: 1,
+      });
+    });
+
+    it('sin limite registra la salida aunque el boleto ya tenga salidas previas', async () => {
+      boletoRepository.findById.mockResolvedValue(
+        crearBoleto({ personasIngresadas: 1, salidasRegistradas: 7 }),
+      );
+      boletoRepository.actualizarIngresoAtomico.mockResolvedValue(true);
+
+      const resultado = await useCase.execute(DTO, CONTEXTO);
+
+      expect(resultado.resultado).toBe(ResultadoEscaneo.SALIDA_VALIDA);
     });
   });
 });

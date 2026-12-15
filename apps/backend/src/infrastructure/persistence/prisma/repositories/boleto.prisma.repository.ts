@@ -75,6 +75,7 @@ export class BoletoPrismaRepository implements BoletoRepositoryPort {
     personasIngresadasEsperadas: number,
     nuevasPersonasIngresadas: number,
     nuevoEstado: EstadoBoleto,
+    salida?: { maxSalidas: number | null },
   ): Promise<boolean> {
     const resultado = await this.prisma.boleto.updateMany({
       // Filtrar tambien por estado: sin esto, un escaneo que leyo el boleto antes de que lo
@@ -83,8 +84,15 @@ export class BoletoPrismaRepository implements BoletoRepositoryPort {
         id: boletoId,
         personasIngresadas: personasIngresadasEsperadas,
         estado: { notIn: [...ESTADOS_TERMINALES] },
+        // El limite va en el where: personasIngresadas puede volver al valor leido (salida y
+        // reingreso intermedios) y, sin esta condicion, una salida rezagada lo excederia.
+        ...(salida && salida.maxSalidas !== null ? { salidasRegistradas: { lt: salida.maxSalidas } } : {}),
       },
-      data: { personasIngresadas: nuevasPersonasIngresadas, estado: nuevoEstado },
+      data: {
+        personasIngresadas: nuevasPersonasIngresadas,
+        estado: nuevoEstado,
+        ...(salida ? { salidasRegistradas: { increment: 1 } } : {}),
+      },
     });
     return resultado.count === 1;
   }
@@ -102,6 +110,7 @@ export class BoletoPrismaRepository implements BoletoRepositoryPort {
       row.pdfUrl,
       row.createdAt,
       row.updatedAt,
+      row.salidasRegistradas,
     );
   }
 }

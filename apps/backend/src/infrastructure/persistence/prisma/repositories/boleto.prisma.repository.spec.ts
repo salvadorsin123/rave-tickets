@@ -33,6 +33,36 @@ describe('BoletoPrismaRepository (compare-and-swap)', () => {
     );
   });
 
+  it('el CAS de entrada no toca salidasRegistradas', async () => {
+    await repository.actualizarIngresoAtomico('boleto-1', 0, 2, EstadoBoleto.UTILIZADO);
+
+    const { where, data } = updateMany.mock.calls[0][0];
+    expect(where).not.toHaveProperty('salidasRegistradas');
+    expect(data).toEqual({ personasIngresadas: 2, estado: EstadoBoleto.UTILIZADO });
+  });
+
+  it('el CAS de salida con limite exige salidasRegistradas < limite e incrementa el contador', async () => {
+    await repository.actualizarIngresoAtomico('boleto-1', 2, 1, EstadoBoleto.PARCIALMENTE_UTILIZADO, {
+      maxSalidas: 1,
+    });
+
+    const { where, data } = updateMany.mock.calls[0][0];
+    expect(where).toMatchObject({ id: 'boleto-1', personasIngresadas: 2, salidasRegistradas: { lt: 1 } });
+    expect(data).toEqual({
+      personasIngresadas: 1,
+      estado: EstadoBoleto.PARCIALMENTE_UTILIZADO,
+      salidasRegistradas: { increment: 1 },
+    });
+  });
+
+  it('el CAS de salida sin limite incrementa el contador sin condicionarlo', async () => {
+    await repository.actualizarIngresoAtomico('boleto-1', 1, 0, EstadoBoleto.PENDIENTE, { maxSalidas: null });
+
+    const { where, data } = updateMany.mock.calls[0][0];
+    expect(where).not.toHaveProperty('salidasRegistradas');
+    expect(data.salidasRegistradas).toEqual({ increment: 1 });
+  });
+
   it('cambiarEstadoAtomico exige estado e ingresadas leidos y solo escribe el estado', async () => {
     await expect(
       repository.cambiarEstadoAtomico('boleto-1', EstadoBoleto.PENDIENTE, 0, EstadoBoleto.CANCELADO),

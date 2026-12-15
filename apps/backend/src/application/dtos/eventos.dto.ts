@@ -1,12 +1,15 @@
 import { Type } from 'class-transformer';
 import {
   IsArray,
+  IsBoolean,
   IsDate,
+  IsInt,
   IsNumber,
   IsOptional,
   IsString,
   IsUUID,
   Matches,
+  Max,
   MaxLength,
   Min,
   MinLength,
@@ -23,6 +26,9 @@ const MENSAJE_LOGO = 'logoUrl debe ser la clave devuelta por POST /eventos/logo'
 const MENSAJE_FONDO = 'imagenFondoUrl debe ser la clave devuelta por POST /eventos/fondo';
 
 // Limites de longitud = VarChar(n) de Evento en schema.prisma.
+
+// Tope de cordura para el limite de reingresos por boleto (V-16).
+const MAX_REINGRESOS = 100;
 
 export class CrearEventoDto {
   @IsString()
@@ -60,6 +66,17 @@ export class CrearEventoDto {
   @IsNumber()
   @Min(0)
   precioBase?: number;
+
+  @IsOptional()
+  @IsBoolean()
+  permiteReingreso?: boolean;
+
+  /** Salidas registradas por boleto; null = sin limite. */
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  @Max(MAX_REINGRESOS)
+  maxReingresos?: number | null;
 }
 
 export class EditarEventoDto {
@@ -100,6 +117,17 @@ export class EditarEventoDto {
   @IsNumber()
   @Min(0)
   precioBase?: number;
+
+  @IsOptional()
+  @IsBoolean()
+  permiteReingreso?: boolean;
+
+  /** Salidas registradas por boleto; null = sin limite. */
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  @Max(MAX_REINGRESOS)
+  maxReingresos?: number | null;
 }
 
 export class DuplicarConfiguracionDto {

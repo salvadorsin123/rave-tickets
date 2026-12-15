@@ -11,6 +11,8 @@ const ESTILOS: Record<ResultadoEscaneo, { bg: string; titulo: string; icono: str
   [ResultadoEscaneo.SIN_INGRESOS]: { bg: 'bg-amber-600 shadow-neon-red', titulo: 'NADIE DENTRO', icono: '⚠️' },
   [ResultadoEscaneo.OTRO_EVENTO]: { bg: 'bg-orange-600 shadow-neon-red', titulo: 'BOLETO DE OTRO EVENTO', icono: '⛔' },
   [ResultadoEscaneo.EVENTO_CERRADO]: { bg: 'bg-base-700 shadow-neon-red', titulo: 'EVENTO CERRADO', icono: '🔒' },
+  [ResultadoEscaneo.REINGRESO_NO_PERMITIDO]: { bg: 'bg-fuchsia-700 shadow-neon-red', titulo: 'SIN REINGRESO', icono: '🚷' },
+  [ResultadoEscaneo.LIMITE_REINGRESOS]: { bg: 'bg-fuchsia-800 shadow-neon-red', titulo: 'LÍMITE DE REINGRESOS', icono: '🚷' },
 };
 
 export function ResultOverlay({ resultado }: { resultado: ResultadoValidacionDto }) {

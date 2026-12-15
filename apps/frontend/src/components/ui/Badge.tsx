@@ -19,6 +19,8 @@ const RESULTADO_ESCANEO_CLASSES: Record<ResultadoEscaneo, string> = {
   [ResultadoEscaneo.SIN_INGRESOS]: 'bg-amber-500/15 text-amber-300 border-amber-500/30',
   [ResultadoEscaneo.OTRO_EVENTO]: 'bg-orange-500/15 text-orange-300 border-orange-500/30',
   [ResultadoEscaneo.EVENTO_CERRADO]: 'bg-base-600/40 text-base-200 border-base-500/40',
+  [ResultadoEscaneo.REINGRESO_NO_PERMITIDO]: 'bg-fuchsia-500/15 text-fuchsia-300 border-fuchsia-500/30',
+  [ResultadoEscaneo.LIMITE_REINGRESOS]: 'bg-fuchsia-600/25 text-fuchsia-200 border-fuchsia-600/40',
 };
 
 function BadgeBase({ className, children }: { className: string; children: React.ReactNode }) {

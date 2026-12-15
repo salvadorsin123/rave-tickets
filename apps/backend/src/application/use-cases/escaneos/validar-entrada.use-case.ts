@@ -256,6 +256,7 @@ export class ValidarEntradaUseCase {
       boleto.pdfUrl,
       boleto.createdAt,
       boleto.updatedAt,
+      boleto.salidasRegistradas,
     );
   }
 }

@@ -57,3 +57,20 @@ describe('eventos.dto: claves de logo y fondo', () => {
     });
   });
 });
+
+describe('eventos.dto: control de reingreso (V-16)', () => {
+  describe.each([
+    ['CrearEventoDto', CrearEventoDto, BASE_CREAR],
+    ['EditarEventoDto', EditarEventoDto, {}],
+  ] as const)('%s', (_nombre, clase, base) => {
+    it('acepta el interruptor y un limite entero, o el limite en null (sin limite)', () => {
+      expect(erroresDe(clase, { ...base, permiteReingreso: false, maxReingresos: 0 })).toEqual([]);
+      expect(erroresDe(clase, { ...base, permiteReingreso: true, maxReingresos: 3 })).toEqual([]);
+      expect(erroresDe(clase, { ...base, maxReingresos: null })).toEqual([]);
+    });
+
+    it.each([-1, 1.5, 101, 'dos'])('rechaza maxReingresos = %p', (valor) => {
+      expect(erroresDe(clase, { ...base, maxReingresos: valor })).toEqual(['maxReingresos']);
+    });
+  });
+});

@@ -64,6 +64,8 @@ export function EventoFormModal({
   const [fecha, setFecha] = useState('');
   const [lugar, setLugar] = useState('');
   const [precioBase, setPrecioBase] = useState('');
+  const [permiteReingreso, setPermiteReingreso] = useState(true);
+  const [maxReingresos, setMaxReingresos] = useState('');
   const [logoUrlActual, setLogoUrlActual] = useState<string | null>(null);
   const [logoFile, setLogoFile] = useState<File | null>(null);
   const [logoPreview, setLogoPreview] = useState<string | null>(null);
@@ -81,6 +83,8 @@ export function EventoFormModal({
     setFecha(evento ? utcAInputDatetimeMx(evento.fecha) : '');
     setLugar(evento?.lugar ?? '');
     setPrecioBase(evento?.precioBase != null ? String(evento.precioBase) : '');
+    setPermiteReingreso(evento?.permiteReingreso ?? true);
+    setMaxReingresos(evento?.maxReingresos != null ? String(evento.maxReingresos) : '');
     setLogoUrlActual(evento?.logoUrl ?? null);
     setLogoFile(null);
     setLogoPreview(null);
@@ -144,6 +148,9 @@ export function EventoFormModal({
         logoUrl,
         imagenFondoUrl,
         precioBase: precioBase ? Number(precioBase) : undefined,
+        permiteReingreso,
+        // Vacio = sin limite; se manda null para poder quitar un limite al editar.
+        maxReingresos: maxReingresos !== '' ? Number(maxReingresos) : null,
       };
 
       if (evento) {
@@ -204,6 +211,28 @@ export function EventoFormModal({
           value={precioBase}
           onChange={(e) => setPrecioBase(e.target.value)}
         />
+
+        <label className="flex cursor-pointer items-center gap-3 text-sm font-medium text-base-200">
+          <input
+            type="checkbox"
+            checked={permiteReingreso}
+            onChange={(e) => setPermiteReingreso(e.target.checked)}
+            className="h-4 w-4 accent-neon-violet"
+          />
+          Permitir reingreso (registrar salidas en la puerta)
+        </label>
+        {permiteReingreso && (
+          <Input
+            label="Máximo de reingresos por boleto"
+            type="number"
+            min={0}
+            max={100}
+            step={1}
+            value={maxReingresos}
+            onChange={(e) => setMaxReingresos(e.target.value)}
+            hint="Cuántas salidas se registran por boleto. Vacío = sin límite."
+          />
+        )}
         <div className="mt-2 flex justify-end gap-2">
           <Button type="button" variant="ghost" onClick={onClose}>
             Cancelar

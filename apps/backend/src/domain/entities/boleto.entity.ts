@@ -14,6 +14,8 @@ export class BoletoEntity {
     public pdfUrl: string | null,
     public readonly createdAt: Date,
     public updatedAt: Date,
+    /** Escaneos de salida aplicados (no personas); se compara con Evento.maxReingresos. */
+    public salidasRegistradas: number = 0,
   ) {}
 
   get cupoDisponible(): number {
@@ -59,9 +61,14 @@ export class BoletoEntity {
       );
     }
     this.personasIngresadas -= cantidad;
+    this.salidasRegistradas += 1;
     this.estado =
       this.personasIngresadas === 0 ? EstadoBoleto.PENDIENTE : EstadoBoleto.PARCIALMENTE_UTILIZADO;
     this.updatedAt = new Date();
+  }
+
+  alcanzoLimiteDeSalidas(maxSalidas: number | null): boolean {
+    return maxSalidas !== null && this.salidasRegistradas >= maxSalidas;
   }
 
   cancelar(): void {

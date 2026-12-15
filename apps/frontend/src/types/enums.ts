@@ -33,6 +33,8 @@ export enum ResultadoEscaneo {
   SIN_INGRESOS = 'SinIngresos',
   OTRO_EVENTO = 'OtroEvento',
   EVENTO_CERRADO = 'EventoCerrado',
+  REINGRESO_NO_PERMITIDO = 'ReingresoNoPermitido',
+  LIMITE_REINGRESOS = 'LimiteReingresos',
 }
 
 export enum TipoEscaneo {

@@ -32,6 +32,8 @@ export class EventoPrismaRepository implements EventoRepositoryPort {
         logoUrl: data.logoUrl,
         imagenFondoUrl: data.imagenFondoUrl,
         precioBase: data.precioBase,
+        permiteReingreso: data.permiteReingreso,
+        maxReingresos: data.maxReingresos,
         estado: EstadoEvento.ACTIVO,
         creadoPorId: data.creadoPorId,
       },
@@ -50,6 +52,8 @@ export class EventoPrismaRepository implements EventoRepositoryPort {
         logoUrl: evento.logoUrl,
         imagenFondoUrl: evento.imagenFondoUrl,
         precioBase: evento.precioBase,
+        permiteReingreso: evento.permiteReingreso,
+        maxReingresos: evento.maxReingresos,
         estado: evento.estado,
       },
     });
@@ -70,6 +74,8 @@ export class EventoPrismaRepository implements EventoRepositoryPort {
       row.creadoPorId,
       row.createdAt,
       row.updatedAt,
+      row.permiteReingreso,
+      row.maxReingresos,
     );
   }
 }

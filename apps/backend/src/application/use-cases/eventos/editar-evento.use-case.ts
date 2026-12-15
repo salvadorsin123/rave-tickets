@@ -20,6 +20,9 @@ export class EditarEventoUseCase {
     if (dto.logoUrl !== undefined) evento.logoUrl = dto.logoUrl;
     if (dto.imagenFondoUrl !== undefined) evento.imagenFondoUrl = dto.imagenFondoUrl;
     if (dto.precioBase !== undefined) evento.precioBase = dto.precioBase;
+    // permiteReingreso es NOT NULL: un null se ignora. maxReingresos en null quita el limite.
+    if (dto.permiteReingreso != null) evento.permiteReingreso = dto.permiteReingreso;
+    if (dto.maxReingresos !== undefined) evento.maxReingresos = dto.maxReingresos;
     evento.updatedAt = new Date();
 
     return this.eventoRepository.update(evento);

@@ -15,6 +15,10 @@ export class EventoEntity {
     public readonly creadoPorId: string,
     public readonly createdAt: Date,
     public updatedAt: Date,
+    /** Si es false, la puerta no registra salidas: sin salida no hay cupo para reingresar. */
+    public permiteReingreso: boolean = true,
+    /** Maximo de salidas registradas por boleto; null = sin limite. */
+    public maxReingresos: number | null = null,
   ) {}
 
   estaActivo(): boolean {
