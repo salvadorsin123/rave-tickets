@@ -261,6 +261,32 @@ describe('ValidarEntradaUseCase', () => {
       useCase.execute({ eventoId: EVENTO_ID, uuid: 'boleto-1', token: TOKEN_PLANO }, CONTEXTO),
     ).rejects.toBeInstanceOf(ConflictException);
   });
+
+  it('responde FRAUDE si pierde la carrera contra una cancelacion (CAS fallido + estado terminal)', async () => {
+    boletoRepository.findById
+      .mockResolvedValueOnce(crearBoleto())
+      .mockResolvedValue(crearBoleto({ estado: EstadoBoleto.CANCELADO }));
+    boletoRepository.actualizarIngresoAtomico.mockResolvedValue(false);
+
+    const resultado = await useCase.execute(
+      { eventoId: EVENTO_ID, uuid: 'boleto-1', token: TOKEN_PLANO },
+      CONTEXTO,
+    );
+
+    expect(resultado.resultado).toBe(ResultadoEscaneo.FRAUDE);
+    expect(resultado.mensaje).toContain(EstadoBoleto.CANCELADO);
+    expect(boletoRepository.actualizarIngresoAtomico).toHaveBeenCalledTimes(1);
+    expect(escaneoRepository.create).toHaveBeenCalledWith(
+      expect.objectContaining({ resultado: ResultadoEscaneo.FRAUDE, personasIngresadasEnEsteEscaneo: 0 }),
+    );
+    expect(escaneoRepository.create).not.toHaveBeenCalledWith(
+      expect.objectContaining({ resultado: ResultadoEscaneo.YA_UTILIZADO }),
+    );
+    expect(bitacoraRepository.registrar).toHaveBeenCalledWith(
+      expect.objectContaining({ accion: 'ESCANEO_FRAUDE' }),
+    );
+  });
+
   describe('evento del escaneo', () => {
     it('responde OTRO_EVENTO y no toca el boleto si pertenece a otro evento', async () => {
       boletoRepository.findById.mockResolvedValue(crearBoleto());

@@ -112,11 +112,7 @@ export class ValidarEntradaUseCase {
     }
 
     if (ESTADOS_TERMINALES.has(boleto.estado)) {
-      await this.registrarEscaneo(boleto.id, contexto, 0, ResultadoEscaneo.FRAUDE);
-      return {
-        resultado: ResultadoEscaneo.FRAUDE,
-        mensaje: `Boleto en estado ${boleto.estado}, no admite ingreso`,
-      };
+      return this.responderFraude(boleto, contexto);
     }
 
     if (boleto.cupoDisponible <= 0) {
@@ -126,7 +122,11 @@ export class ValidarEntradaUseCase {
     const cantidadIngresan = Math.min(dto.personasIngresan ?? boleto.cupoDisponible, boleto.cupoDisponible);
     const boletoActualizado = await this.registrarIngresoConReintentos(boleto, cantidadIngresan);
     if (!boletoActualizado) {
-      return this.responderYaUtilizada(await this.recargar(boleto.id), contexto);
+      // Perdio la carrera: si fue contra una cancelacion/reembolso/bloqueo es fraude, no "ya utilizada".
+      const recargado = await this.recargar(boleto.id);
+      return ESTADOS_TERMINALES.has(recargado.estado)
+        ? this.responderFraude(recargado, contexto)
+        : this.responderYaUtilizada(recargado, contexto);
     }
 
     await this.registrarEscaneo(boletoActualizado.id, contexto, cantidadIngresan, ResultadoEscaneo.VALIDO);
@@ -175,6 +175,17 @@ export class ValidarEntradaUseCase {
     }
 
     throw new ConflictException('No se pudo registrar el ingreso por alta concurrencia, intente nuevamente');
+  }
+
+  private async responderFraude(
+    boleto: BoletoEntity,
+    contexto: ContextoEscaneo,
+  ): Promise<ResultadoValidacionDto> {
+    await this.registrarEscaneo(boleto.id, contexto, 0, ResultadoEscaneo.FRAUDE);
+    return {
+      resultado: ResultadoEscaneo.FRAUDE,
+      mensaje: `Boleto en estado ${boleto.estado}, no admite ingreso`,
+    };
   }
 
   private async responderYaUtilizada(
