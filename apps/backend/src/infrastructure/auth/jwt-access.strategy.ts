@@ -23,9 +23,15 @@ export class JwtAccessStrategy extends PassportStrategy(Strategy, 'jwt-access') 
    * que el usuario sigue activo y que la version de sesion coincide. Asi un restablecimiento
    * de contrasena, cambio de rol o desactivacion revoca de inmediato los tokens vigentes,
    * sin esperar a que expire el access token.
+   *
+   * Es el UNICO punto que decide si la cuenta puede actuar (las reglas por rol estan en
+   * application/politicas/politica-acceso.ts). En S1, "creador no aprobado o suspendido" se
+   * comprobara aqui, junto a `activo`, para que ningun endpoint ni caso de uso tenga que
+   * acordarse de hacerlo.
    */
   async validate(payload: TokenPayload): Promise<TokenPayload> {
     const usuario = await this.usuarioRepository.findById(payload.sub);
+    // S1: agregar aqui la condicion de creador no aprobado o suspendido.
     if (!usuario || !usuario.activo || usuario.tokenVersion !== payload.tokenVersion) {
       throw new UnauthorizedException('Sesion invalida');
     }

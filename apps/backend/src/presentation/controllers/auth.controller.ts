@@ -14,6 +14,7 @@ import { CerrarSesionUseCase } from '@application/use-cases/auth/cerrar-sesion.u
 import { CambiarPasswordPropioUseCase } from '@application/use-cases/usuarios/cambiar-password-propio.use-case';
 import { CurrentUser } from '@presentation/decorators/current-user.decorator';
 import { Publica } from '@presentation/decorators/publica.decorator';
+import { CualquierRolAutenticado } from '@presentation/decorators/cualquier-rol-autenticado.decorator';
 import { SinAuditoriaGenerica } from '@presentation/decorators/sin-auditoria-generica.decorator';
 import { TokenPayload } from '@application/ports/infrastructure.port';
 
@@ -50,6 +51,7 @@ export class AuthController {
   // Revoca todos los tokens del usuario (incrementa tokenVersion): cierra la sesion en todos
   // sus dispositivos, no solo en el que hace logout.
   @ApiBearerAuth()
+  @CualquierRolAutenticado()
   @Post('logout')
   @HttpCode(HttpStatus.NO_CONTENT)
   async logout(@CurrentUser() usuario: TokenPayload): Promise<void> {
@@ -57,6 +59,7 @@ export class AuthController {
   }
 
   @ApiBearerAuth()
+  @CualquierRolAutenticado()
   @Patch('password')
   @HttpCode(HttpStatus.NO_CONTENT)
   async cambiarPasswordPropio(

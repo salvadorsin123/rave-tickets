@@ -1,4 +1,6 @@
-import { Controller, Get, INestApplication, Module, ValidationPipe } from '@nestjs/common';
+import { Controller, Get, INestApplication, Module, Type, ValidationPipe } from '@nestjs/common';
+import { PATH_METADATA } from '@nestjs/common/constants';
+import { ModulesContainer, Reflector } from '@nestjs/core';
 import { JwtService } from '@nestjs/jwt';
 import { Test } from '@nestjs/testing';
 import * as request from 'supertest';
@@ -8,7 +10,12 @@ import { UsuarioEntity } from '@domain/entities/usuario.entity';
 import { RolNombre } from '@domain/enums/rol.enum';
 import { PrismaService } from '@infrastructure/persistence/prisma/prisma.service';
 import { HttpExceptionFilter } from '@presentation/filters/http-exception.filter';
-import { Publica } from '@presentation/decorators/publica.decorator';
+import { Publica, PUBLICA_KEY } from '@presentation/decorators/publica.decorator';
+import { ROLES_KEY } from '@presentation/decorators/roles.decorator';
+import {
+  CualquierRolAutenticado,
+  CUALQUIER_ROL_AUTENTICADO_KEY,
+} from '@presentation/decorators/cualquier-rol-autenticado.decorator';
 
 // Las UNICAS rutas que responden sin sesion. Agregar una ruta publica nueva exige marcarla con
 // @Publica() Y agregarla aqui; cualquier otra ruta sin token debe responder 401.
@@ -30,6 +37,12 @@ class RutaNuevaController {
   publica(): { ok: boolean } {
     return { ok: true };
   }
+
+  @CualquierRolAutenticado()
+  @Get('cualquier-rol')
+  cualquierRol(): { ok: boolean } {
+    return { ok: true };
+  }
 }
 
 @Module({ controllers: [RutaNuevaController] })
@@ -47,6 +60,37 @@ function rutasRegistradas(app: INestApplication): string[] {
       ? Object.keys(capa.route.methods).map((metodo) => `${metodo.toUpperCase()} ${capa.route!.path}`)
       : [],
   );
+}
+
+/**
+ * Handlers de todos los controladores que no declaran quien puede usarlos: ni @Publica(), ni
+ * @Roles(...), ni @CualquierRolAutenticado() (en el metodo o en la clase). RolesGuard los deniega
+ * a todos (403), asi que una ruta asi es un olvido.
+ */
+function rutasSinDeclaracionDeAcceso(app: INestApplication): { revisadas: number; faltantes: string[] } {
+  const reflector = new Reflector();
+  const faltantes: string[] = [];
+  let revisadas = 0;
+  for (const modulo of app.get(ModulesContainer).values()) {
+    for (const envoltorio of modulo.controllers.values()) {
+      const clase = envoltorio.metatype as Type | null;
+      if (!clase) continue;
+      for (const nombre of Object.getOwnPropertyNames(clase.prototype)) {
+        const handler = clase.prototype[nombre];
+        if (nombre === 'constructor' || typeof handler !== 'function') continue;
+        if (Reflect.getMetadata(PATH_METADATA, handler) === undefined) continue;
+        revisadas++;
+        const objetivos = [handler, clase];
+        const roles = reflector.getAllAndOverride<string[] | undefined>(ROLES_KEY, objetivos);
+        const declarada =
+          reflector.getAllAndOverride<boolean>(PUBLICA_KEY, objetivos) ||
+          (roles !== undefined && roles.length > 0) ||
+          reflector.getAllAndOverride<boolean>(CUALQUIER_ROL_AUTENTICADO_KEY, objetivos);
+        if (!declarada) faltantes.push(`${clase.name}.${nombre}`);
+      }
+    }
+  }
+  return { revisadas, faltantes };
 }
 
 async function estadoSinToken(app: INestApplication, ruta: string): Promise<number> {
@@ -118,6 +162,14 @@ describe('Autenticacion global: denegar por defecto salvo @Publica()', () => {
     await request(app.getHttpServer()).get('/ruta-nueva-de-prueba/publica').expect(200);
   });
 
+  // RolesGuard deniega por defecto (P-07): toda ruta autenticada declara @Roles(...) o
+  // @CualquierRolAutenticado(). La unica excepcion es el controlador de prueba de arriba.
+  it('toda ruta declara @Publica(), @Roles(...) o @CualquierRolAutenticado()', () => {
+    const { revisadas, faltantes } = rutasSinDeclaracionDeAcceso(app);
+    expect(revisadas).toBeGreaterThan(40);
+    expect(faltantes).toEqual(['RutaNuevaController.sinDecorador']);
+  });
+
   it('un token mal formado o con otra firma responde 401', async () => {
     await request(app.getHttpServer())
       .get('/eventos')
@@ -155,6 +207,19 @@ describe('Autenticacion global: denegar por defecto salvo @Publica()', () => {
         { secret: SECRETO_ACCESS, expiresIn: '5m' },
       );
     }
+
+    it('una ruta nueva sin @Roles responde 403 a cualquier rol; con @CualquierRolAutenticado() no', async () => {
+      for (const rol of [RolNombre.SUPER_ADMIN, RolNombre.ESCANEADOR, RolNombre.CREADOR]) {
+        await request(app.getHttpServer())
+          .get('/ruta-nueva-de-prueba')
+          .set('Authorization', `Bearer ${tokenDe(rol)}`)
+          .expect(403);
+        await request(app.getHttpServer())
+          .get('/ruta-nueva-de-prueba/cualquier-rol')
+          .set('Authorization', `Bearer ${tokenDe(rol)}`)
+          .expect(200);
+      }
+    });
 
     it.each([
       [RolNombre.ESCANEADOR, '/dashboard'],

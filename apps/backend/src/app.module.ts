@@ -47,7 +47,8 @@ import { validarEnv } from './config/validar-env';
   ],
   // Los guards globales corren en este orden. El throttler va primero para frenar rafagas
   // antes de tocar la BD; JwtAuthGuard deniega por defecto (salvo @Publica()) y deja req.user,
-  // que RolesGuard necesita para aplicar @Roles(...). Sin @Roles basta con estar autenticado.
+  // que RolesGuard necesita para aplicar @Roles(...). RolesGuard tambien deniega por defecto: una
+  // ruta autenticada sin @Roles ni @CualquierRolAutenticado() responde 403.
   providers: [
     { provide: APP_GUARD, useClass: ThrottlerGuard },
     { provide: APP_GUARD, useClass: JwtAuthGuard },
