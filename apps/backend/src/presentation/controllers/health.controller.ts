@@ -1,5 +1,6 @@
 import { Controller, Get } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
+import { Publica } from '@presentation/decorators/publica.decorator';
 
 /**
  * Endpoint de salud publico (sin auth): responde 200 mientras el proceso este vivo y
@@ -10,6 +11,7 @@ import { ApiTags } from '@nestjs/swagger';
 @ApiTags('health')
 @Controller('health')
 export class HealthController {
+  @Publica()
   @Get()
   check(): { status: string } {
     return { status: 'ok' };

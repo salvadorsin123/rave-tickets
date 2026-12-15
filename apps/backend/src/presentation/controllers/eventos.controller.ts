@@ -13,7 +13,6 @@ import {
   Req,
   StreamableFile,
   UploadedFile,
-  UseGuards,
   UseInterceptors,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
@@ -39,8 +38,6 @@ import { AsignarEscaneadoresUseCase } from '@application/use-cases/eventos/asign
 import { EventoEntity } from '@domain/entities/evento.entity';
 import { EstadoEvento } from '@domain/enums/estado-evento.enum';
 import { RolNombre } from '@domain/enums/rol.enum';
-import { JwtAuthGuard } from '@presentation/guards/jwt-auth.guard';
-import { RolesGuard } from '@presentation/guards/roles.guard';
 import { Roles } from '@presentation/decorators/roles.decorator';
 import { CurrentUser } from '@presentation/decorators/current-user.decorator';
 import { TokenPayload } from '@application/ports/infrastructure.port';
@@ -53,7 +50,6 @@ class ConsultarEventosQueryDto {
 
 @ApiTags('eventos')
 @ApiBearerAuth()
-@UseGuards(JwtAuthGuard, RolesGuard)
 @Controller('eventos')
 export class EventosController {
   constructor(

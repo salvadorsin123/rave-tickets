@@ -9,7 +9,6 @@ import {
   Patch,
   Post,
   Req,
-  UseGuards,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { Request } from 'express';
@@ -28,8 +27,6 @@ import { ConsultarActividadEscaneadorUseCase } from '@application/use-cases/usua
 import { UsuarioEntity } from '@domain/entities/usuario.entity';
 import { RolNombre } from '@domain/enums/rol.enum';
 import { TokenPayload } from '@application/ports/infrastructure.port';
-import { JwtAuthGuard } from '@presentation/guards/jwt-auth.guard';
-import { RolesGuard } from '@presentation/guards/roles.guard';
 import { Roles } from '@presentation/decorators/roles.decorator';
 import { CurrentUser } from '@presentation/decorators/current-user.decorator';
 import { SinAuditoriaGenerica } from '@presentation/decorators/sin-auditoria-generica.decorator';
@@ -54,7 +51,6 @@ function aUsuarioResponse(usuario: UsuarioEntity): UsuarioResponse {
 
 @ApiTags('usuarios')
 @ApiBearerAuth()
-@UseGuards(JwtAuthGuard, RolesGuard)
 @Roles(RolNombre.ADMIN)
 @Controller('usuarios/escaneadores')
 export class UsuariosController {

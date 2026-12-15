@@ -1,4 +1,4 @@
-import { Body, Controller, Get, HttpCode, HttpStatus, Post, Query, Req, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, HttpStatus, Post, Query, Req } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
 import { Request } from 'express';
@@ -12,8 +12,6 @@ import { ConsultarMisEventosUseCase } from '@application/use-cases/escaneos/cons
 import { EscaneoEntity } from '@domain/entities/escaneo.entity';
 import { EventoEntity } from '@domain/entities/evento.entity';
 import { RolNombre } from '@domain/enums/rol.enum';
-import { JwtAuthGuard } from '@presentation/guards/jwt-auth.guard';
-import { RolesGuard } from '@presentation/guards/roles.guard';
 import { Roles } from '@presentation/decorators/roles.decorator';
 import { CurrentUser } from '@presentation/decorators/current-user.decorator';
 import { SinAuditoriaGenerica } from '@presentation/decorators/sin-auditoria-generica.decorator';
@@ -27,7 +25,6 @@ class ConsultarEscaneosQueryDto {
 
 @ApiTags('escaneos')
 @ApiBearerAuth()
-@UseGuards(JwtAuthGuard, RolesGuard)
 // El limite es por IP, y en una venue todos los escaneadores suelen salir a internet por la
 // misma IP publica (NAT del lugar o del router movil). Con el global de 100/min, 5 o 6
 // escaneadores en hora pico (un QR cada 2-3 s cada uno, mas historial) ya recibian 429 en

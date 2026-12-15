@@ -9,8 +9,6 @@ import { EventosController } from './eventos.controller';
 import { UsuariosController } from './usuarios.controller';
 import { VentasController } from './ventas.controller';
 import { AsignarEscaneadoresUseCase } from '@application/use-cases/eventos/asignar-escaneadores.use-case';
-import { JwtAuthGuard } from '@presentation/guards/jwt-auth.guard';
-import { RolesGuard } from '@presentation/guards/roles.guard';
 import { HttpExceptionFilter } from '@presentation/filters/http-exception.filter';
 
 // Un `:id` que no es UUID llegaba hasta Prisma y reventaba con 500 (V-18/V-20).
@@ -60,11 +58,8 @@ describe('@Param de id con ParseUUIDPipe', () => {
 
     beforeAll(async () => {
       const moduleRef = await Test.createTestingModule({ controllers: [EventosController] })
+        // Sin AppModule no hay guards globales (APP_GUARD): se prueba solo la validacion del :id.
         .useMocker((token) => (token === AsignarEscaneadoresUseCase ? asignarEscaneadores : {}))
-        .overrideGuard(JwtAuthGuard)
-        .useValue({ canActivate: () => true })
-        .overrideGuard(RolesGuard)
-        .useValue({ canActivate: () => true })
         .compile();
       app = moduleRef.createNestApplication();
       app.useGlobalPipes(

@@ -9,7 +9,6 @@ import {
   Patch,
   Post,
   Req,
-  UseGuards,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { Request } from 'express';
@@ -29,8 +28,6 @@ import { RestablecerPasswordUseCase } from '@application/use-cases/usuarios/rest
 import { UsuarioEntity } from '@domain/entities/usuario.entity';
 import { RolNombre } from '@domain/enums/rol.enum';
 import { TokenPayload } from '@application/ports/infrastructure.port';
-import { JwtAuthGuard } from '@presentation/guards/jwt-auth.guard';
-import { RolesGuard } from '@presentation/guards/roles.guard';
 import { Roles } from '@presentation/decorators/roles.decorator';
 import { CurrentUser } from '@presentation/decorators/current-user.decorator';
 import { SinAuditoriaGenerica } from '@presentation/decorators/sin-auditoria-generica.decorator';
@@ -55,7 +52,6 @@ function aUsuarioResponse(usuario: UsuarioEntity): UsuarioResponse {
 
 @ApiTags('usuarios')
 @ApiBearerAuth()
-@UseGuards(JwtAuthGuard, RolesGuard)
 // Gestionar administradores (incluido listarlos) es exclusivo del super_admin: con ADMIN aqui,
 // cualquier admin podia crear admins de respaldo o cambiarle el email al super_admin y dejarlo
 // sin poder entrar.

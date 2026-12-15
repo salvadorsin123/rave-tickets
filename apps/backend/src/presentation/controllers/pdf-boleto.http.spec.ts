@@ -1,4 +1,4 @@
-import { ExecutionContext, INestApplication, ValidationPipe } from '@nestjs/common';
+import { INestApplication, ValidationPipe } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import * as request from 'supertest';
 import { BoletosController } from './boletos.controller';
@@ -17,8 +17,6 @@ import { EventoEntity } from '@domain/entities/evento.entity';
 import { VentaEntity } from '@domain/entities/venta.entity';
 import { EstadoBoleto } from '@domain/enums/estado-boleto.enum';
 import { EstadoEvento } from '@domain/enums/estado-evento.enum';
-import { JwtAuthGuard } from '@presentation/guards/jwt-auth.guard';
-import { RolesGuard } from '@presentation/guards/roles.guard';
 import { HttpExceptionFilter } from '@presentation/filters/http-exception.filter';
 
 // V-22: los casos de uso reales detras de los controladores, con repositorios y storage simulados.
@@ -64,17 +62,13 @@ describe('PDF del boleto por HTTP (V-22)', () => {
       ],
     })
       .useMocker(() => ({}))
-      .overrideGuard(JwtAuthGuard)
-      .useValue({
-        canActivate: (ctx: ExecutionContext) => {
-          ctx.switchToHttp().getRequest().user = { sub: 'admin-1', rol: 'admin', tokenVersion: 0 };
-          return true;
-        },
-      })
-      .overrideGuard(RolesGuard)
-      .useValue({ canActivate: () => true })
       .compile();
     app = moduleRef.createNestApplication();
+    // Sin AppModule no hay guards globales (APP_GUARD): se simula la sesion que dejaria JwtAuthGuard.
+    app.use((req: { user?: unknown }, _res: unknown, next: () => void) => {
+      req.user = { sub: 'admin-1', rol: 'admin', tokenVersion: 0 };
+      next();
+    });
     app.useGlobalPipes(new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true }));
     app.useGlobalFilters(new HttpExceptionFilter());
     await app.init();

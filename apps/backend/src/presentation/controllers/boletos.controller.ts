@@ -9,7 +9,6 @@ import {
   Query,
   Req,
   StreamableFile,
-  UseGuards,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { Request } from 'express';
@@ -22,8 +21,6 @@ import { ObtenerPdfBoletoUseCase } from '@application/use-cases/boletos/obtener-
 import { RegenerarPdfBoletoUseCase } from '@application/use-cases/boletos/regenerar-pdf-boleto.use-case';
 import { BoletoEntity } from '@domain/entities/boleto.entity';
 import { RolNombre } from '@domain/enums/rol.enum';
-import { JwtAuthGuard } from '@presentation/guards/jwt-auth.guard';
-import { RolesGuard } from '@presentation/guards/roles.guard';
 import { Roles } from '@presentation/decorators/roles.decorator';
 import { CurrentUser } from '@presentation/decorators/current-user.decorator';
 import { SinAuditoriaGenerica } from '@presentation/decorators/sin-auditoria-generica.decorator';
@@ -56,7 +53,6 @@ export function aBoletoResponse(boleto: BoletoEntity): BoletoResponse {
 
 @ApiTags('boletos')
 @ApiBearerAuth()
-@UseGuards(JwtAuthGuard, RolesGuard)
 @Roles(RolNombre.ADMIN)
 @Controller('boletos')
 export class BoletosController {

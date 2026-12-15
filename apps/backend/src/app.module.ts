@@ -15,6 +15,8 @@ import { DashboardModule } from '@modules/dashboard.module';
 import { ReportesModule } from '@modules/reportes.module';
 import { AuditoriaModule } from '@modules/auditoria.module';
 import { HealthController } from '@presentation/controllers/health.controller';
+import { JwtAuthGuard } from '@presentation/guards/jwt-auth.guard';
+import { RolesGuard } from '@presentation/guards/roles.guard';
 import { validarEnv } from './config/validar-env';
 
 @Module({
@@ -43,6 +45,13 @@ import { validarEnv } from './config/validar-env';
     ReportesModule,
     AuditoriaModule,
   ],
-  providers: [{ provide: APP_GUARD, useClass: ThrottlerGuard }],
+  // Los guards globales corren en este orden. El throttler va primero para frenar rafagas
+  // antes de tocar la BD; JwtAuthGuard deniega por defecto (salvo @Publica()) y deja req.user,
+  // que RolesGuard necesita para aplicar @Roles(...). Sin @Roles basta con estar autenticado.
+  providers: [
+    { provide: APP_GUARD, useClass: ThrottlerGuard },
+    { provide: APP_GUARD, useClass: JwtAuthGuard },
+    { provide: APP_GUARD, useClass: RolesGuard },
+  ],
 })
 export class AppModule {}

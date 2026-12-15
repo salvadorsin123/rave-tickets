@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, ParseUUIDPipe, Post, Query, Req, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Param, ParseUUIDPipe, Post, Query, Req } from '@nestjs/common';
 import { Request } from 'express';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { IsOptional, IsUUID } from 'class-validator';
@@ -10,8 +10,6 @@ import {
 import { ConsultarVentasUseCase } from '@application/use-cases/ventas/consultar-ventas.use-case';
 import { VentaEntity } from '@domain/entities/venta.entity';
 import { RolNombre } from '@domain/enums/rol.enum';
-import { JwtAuthGuard } from '@presentation/guards/jwt-auth.guard';
-import { RolesGuard } from '@presentation/guards/roles.guard';
 import { Roles } from '@presentation/decorators/roles.decorator';
 import { CurrentUser } from '@presentation/decorators/current-user.decorator';
 import { TokenPayload } from '@application/ports/infrastructure.port';
@@ -25,7 +23,6 @@ class ConsultarVentasQueryDto {
 
 @ApiTags('ventas')
 @ApiBearerAuth()
-@UseGuards(JwtAuthGuard, RolesGuard)
 @Roles(RolNombre.ADMIN)
 @Controller('ventas')
 export class VentasController {
