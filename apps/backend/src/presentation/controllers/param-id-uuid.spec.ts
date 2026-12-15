@@ -91,7 +91,7 @@ describe('@Param de id con ParseUUIDPipe', () => {
       asignarEscaneadores.listar.mockResolvedValue({ escaneadorIds: [] });
 
       await request(app.getHttpServer()).get(`/eventos/${id}/escaneadores`).expect(200);
-      expect(asignarEscaneadores.listar).toHaveBeenCalledWith(id);
+      expect(asignarEscaneadores.listar.mock.calls[0][0]).toBe(id);
     });
   });
 });

@@ -41,8 +41,11 @@ export class EscaneosController {
     private readonly consultarMisEventosUseCase: ConsultarMisEventosUseCase,
   ) {}
 
-  /** Endpoint critico de UX: debe responder en <1s, sin pasos de confirmacion intermedios. */
-  @Roles(RolNombre.ESCANEADOR, RolNombre.ADMIN)
+  /**
+   * Endpoint critico de UX: debe responder en <1s, sin pasos de confirmacion intermedios.
+   * El creador solo escanea en sus eventos y el escaneador en los asignados (verificarEventoEscaneo).
+   */
+  @Roles(RolNombre.ESCANEADOR, RolNombre.ADMIN, RolNombre.CREADOR)
   @Post('validar')
   @HttpCode(HttpStatus.OK)
   @SinAuditoriaGenerica()
@@ -60,7 +63,7 @@ export class EscaneosController {
   }
 
   /** Registra la salida de personas que ya habian ingresado, sin afectar el escaneo de entrada. */
-  @Roles(RolNombre.ESCANEADOR, RolNombre.ADMIN)
+  @Roles(RolNombre.ESCANEADOR, RolNombre.ADMIN, RolNombre.CREADOR)
   @Post('validar-salida')
   @HttpCode(HttpStatus.OK)
   @SinAuditoriaGenerica()
@@ -78,7 +81,7 @@ export class EscaneosController {
   }
 
   /** Eventos activos en los que el usuario puede escanear (selector de la pantalla de escaneo). */
-  @Roles(RolNombre.ESCANEADOR, RolNombre.ADMIN)
+  @Roles(RolNombre.ESCANEADOR, RolNombre.ADMIN, RolNombre.CREADOR)
   @Get('mis-eventos')
   async misEventos(@CurrentUser() usuario: TokenPayload): Promise<EventoEntity[]> {
     return this.consultarMisEventosUseCase.execute(usuario.sub, usuario.rol);

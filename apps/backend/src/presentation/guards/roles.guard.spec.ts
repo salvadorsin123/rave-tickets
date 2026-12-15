@@ -53,4 +53,11 @@ describe('RolesGuard', () => {
     requerir(RolNombre.ADMIN);
     expect(guard.canActivate(crearContexto(undefined))).toBe(false);
   });
+
+  it('un creador satisface un endpoint de admin o creador, pero no uno solo de admin', () => {
+    requerir(RolNombre.ADMIN, RolNombre.CREADOR);
+    expect(guard.canActivate(crearContexto(RolNombre.CREADOR))).toBe(true);
+    requerir(RolNombre.ADMIN);
+    expect(guard.canActivate(crearContexto(RolNombre.CREADOR))).toBe(false);
+  });
 });

@@ -9,6 +9,7 @@ const ROLES_EFECTIVOS: Record<RolNombre, RolNombre[]> = {
   [RolNombre.SUPER_ADMIN]: [RolNombre.SUPER_ADMIN, RolNombre.ADMIN],
   [RolNombre.ADMIN]: [RolNombre.ADMIN],
   [RolNombre.ESCANEADOR]: [RolNombre.ESCANEADOR],
+  [RolNombre.CREADOR]: [RolNombre.CREADOR],
 };
 
 @Injectable()

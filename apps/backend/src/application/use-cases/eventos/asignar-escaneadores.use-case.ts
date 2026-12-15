@@ -7,6 +7,7 @@ import {
   USUARIO_REPOSITORY,
   UsuarioRepositoryPort,
 } from '@application/ports/repositories.port';
+import { Actor, asegurarPropietario } from './politica-propiedad';
 
 /** Consulta y reemplaza la lista de escaneadores asignados a un evento. */
 @Injectable()
@@ -18,13 +19,17 @@ export class AsignarEscaneadoresUseCase {
     @Inject(USUARIO_REPOSITORY) private readonly usuarioRepository: UsuarioRepositoryPort,
   ) {}
 
-  async listar(eventoId: string): Promise<{ escaneadorIds: string[] }> {
-    await this.asegurarEvento(eventoId);
+  async listar(eventoId: string, actor: Actor): Promise<{ escaneadorIds: string[] }> {
+    await this.asegurarEvento(eventoId, actor);
     return { escaneadorIds: await this.eventoEscaneadorRepository.findEscaneadorIds(eventoId) };
   }
 
-  async execute(eventoId: string, escaneadorIds: string[]): Promise<{ escaneadorIds: string[] }> {
-    await this.asegurarEvento(eventoId);
+  async execute(
+    eventoId: string,
+    escaneadorIds: string[],
+    actor: Actor,
+  ): Promise<{ escaneadorIds: string[] }> {
+    await this.asegurarEvento(eventoId, actor);
 
     const ids = [...new Set(escaneadorIds)];
     const usuarios = await Promise.all(ids.map((id) => this.usuarioRepository.findById(id)));
@@ -38,10 +43,11 @@ export class AsignarEscaneadoresUseCase {
     return { escaneadorIds: ids };
   }
 
-  private async asegurarEvento(eventoId: string): Promise<void> {
+  private async asegurarEvento(eventoId: string, actor: Actor): Promise<void> {
     const evento = await this.eventoRepository.findById(eventoId);
     if (!evento) {
       throw new NotFoundException('Evento no encontrado');
     }
+    asegurarPropietario(evento, actor);
   }
 }

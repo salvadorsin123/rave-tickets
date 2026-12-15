@@ -50,6 +50,8 @@ export interface CrearEventoData {
 
 export interface FiltroEventos {
   estado?: EstadoEvento;
+  /** Solo los eventos de este creador. */
+  creadoPorId?: string;
 }
 
 export interface EventoRepositoryPort {
@@ -86,6 +88,8 @@ export interface CrearVentaData {
 
 export interface FiltroVentas {
   eventoId?: string;
+  /** Solo las ventas de eventos de este creador. */
+  eventoCreadoPorId?: string;
   desde?: Date;
   hasta?: Date;
 }
@@ -114,6 +118,8 @@ export interface CrearBoletoData {
 
 export interface FiltroBoletos {
   eventoId?: string;
+  /** Solo los boletos de eventos de este creador. */
+  eventoCreadoPorId?: string;
   estado?: EstadoBoleto;
   busqueda?: string;
 }

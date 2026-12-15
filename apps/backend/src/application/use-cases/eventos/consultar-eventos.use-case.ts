@@ -1,20 +1,23 @@
 import { Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { EVENTO_REPOSITORY, EventoRepositoryPort, FiltroEventos } from '@application/ports/repositories.port';
 import { EventoEntity } from '@domain/entities/evento.entity';
+import { Actor, asegurarPropietario, creadorDelAlcance } from './politica-propiedad';
 
 @Injectable()
 export class ConsultarEventosUseCase {
   constructor(@Inject(EVENTO_REPOSITORY) private readonly eventoRepository: EventoRepositoryPort) {}
 
-  async execute(filtro?: FiltroEventos): Promise<EventoEntity[]> {
-    return this.eventoRepository.findAll(filtro);
+  /** Un creador solo ve sus eventos; admin y super_admin, todos. */
+  async execute(filtro: FiltroEventos, actor: Actor): Promise<EventoEntity[]> {
+    return this.eventoRepository.findAll({ ...filtro, creadoPorId: creadorDelAlcance(actor) });
   }
 
-  async obtenerPorId(eventoId: string): Promise<EventoEntity> {
+  async obtenerPorId(eventoId: string, actor: Actor): Promise<EventoEntity> {
     const evento = await this.eventoRepository.findById(eventoId);
     if (!evento) {
       throw new NotFoundException('Evento no encontrado');
     }
+    asegurarPropietario(evento, actor);
     return evento;
   }
 }

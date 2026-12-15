@@ -23,6 +23,7 @@ export class BoletoPrismaRepository implements BoletoRepositoryPort {
     const rows = await this.prisma.boleto.findMany({
       where: {
         eventoId: filtro?.eventoId,
+        evento: filtro?.eventoCreadoPorId ? { creadoPorId: filtro.eventoCreadoPorId } : undefined,
         estado: filtro?.estado,
         ...(filtro?.busqueda
           ? {

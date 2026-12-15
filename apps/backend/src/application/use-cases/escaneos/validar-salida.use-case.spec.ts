@@ -335,6 +335,28 @@ describe('ValidarSalidaUseCase', () => {
       expect(resultado.resultado).toBe(ResultadoEscaneo.SALIDA_VALIDA);
       expect(resultado.evento).toEqual({ id: EVENTO_ID, nombre: 'Evento de prueba' });
     });
+
+    it('un creador recibe 403 al registrar salidas en el evento de otro (S0)', async () => {
+      await expect(
+        useCase.execute(
+          { eventoId: EVENTO_ID, uuid: 'boleto-1', token: TOKEN_PLANO, personasSalen: 1 },
+          { ...CONTEXTO, escaneadorId: 'creador-b', rol: RolNombre.CREADOR },
+        ),
+      ).rejects.toBeInstanceOf(ForbiddenException);
+      expect(boletoRepository.actualizarIngresoAtomico).not.toHaveBeenCalled();
+    });
+
+    it('un creador registra salidas en su propio evento (S0)', async () => {
+      boletoRepository.findById.mockResolvedValue(crearBoleto({ personasIngresadas: 1 }));
+      boletoRepository.actualizarIngresoAtomico.mockResolvedValue(true);
+
+      const resultado = await useCase.execute(
+        { eventoId: EVENTO_ID, uuid: 'boleto-1', token: TOKEN_PLANO, personasSalen: 1 },
+        { ...CONTEXTO, escaneadorId: 'admin-1', rol: RolNombre.CREADOR },
+      );
+
+      expect(resultado.resultado).toBe(ResultadoEscaneo.SALIDA_VALIDA);
+    });
   });
 
   describe('control de reingreso (V-16)', () => {

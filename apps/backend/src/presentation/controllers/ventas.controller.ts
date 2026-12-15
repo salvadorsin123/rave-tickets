@@ -23,7 +23,8 @@ class ConsultarVentasQueryDto {
 
 @ApiTags('ventas')
 @ApiBearerAuth()
-@Roles(RolNombre.ADMIN)
+// Taquilla: admin, o un creador en sus propios eventos (propiedad en los casos de uso).
+@Roles(RolNombre.ADMIN, RolNombre.CREADOR)
 @Controller('ventas')
 export class VentasController {
   constructor(
@@ -32,13 +33,19 @@ export class VentasController {
   ) {}
 
   @Get()
-  async listar(@Query() query: ConsultarVentasQueryDto): Promise<VentaEntity[]> {
-    return this.consultarVentasUseCase.execute({ eventoId: query.eventoId });
+  async listar(
+    @Query() query: ConsultarVentasQueryDto,
+    @CurrentUser() usuario: TokenPayload,
+  ): Promise<VentaEntity[]> {
+    return this.consultarVentasUseCase.execute({ eventoId: query.eventoId }, usuario);
   }
 
   @Get(':id')
-  async obtener(@Param('id', ParseUUIDPipe) id: string): Promise<VentaEntity> {
-    return this.consultarVentasUseCase.obtenerPorId(id);
+  async obtener(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() usuario: TokenPayload,
+  ): Promise<VentaEntity> {
+    return this.consultarVentasUseCase.obtenerPorId(id, usuario);
   }
 
   @Post()

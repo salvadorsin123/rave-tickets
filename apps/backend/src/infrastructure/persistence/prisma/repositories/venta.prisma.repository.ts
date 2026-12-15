@@ -25,6 +25,7 @@ export class VentaPrismaRepository implements VentaRepositoryPort {
     const rows = await this.prisma.venta.findMany({
       where: {
         eventoId: filtro?.eventoId,
+        evento: filtro?.eventoCreadoPorId ? { creadoPorId: filtro.eventoCreadoPorId } : undefined,
         fechaCompra: {
           gte: filtro?.desde,
           lte: filtro?.hasta,

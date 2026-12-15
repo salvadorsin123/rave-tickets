@@ -16,7 +16,7 @@ export class EventoPrismaRepository implements EventoRepositoryPort {
 
   async findAll(filtro?: FiltroEventos): Promise<EventoEntity[]> {
     const rows = await this.prisma.evento.findMany({
-      where: filtro?.estado ? { estado: filtro.estado } : undefined,
+      where: { estado: filtro?.estado, creadoPorId: filtro?.creadoPorId },
       orderBy: { fecha: 'desc' },
     });
     return rows.map((row) => this.toDomain(row));

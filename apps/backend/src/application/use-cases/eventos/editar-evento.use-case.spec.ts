@@ -1,7 +1,8 @@
-import { NotFoundException } from '@nestjs/common';
+import { ForbiddenException, NotFoundException } from '@nestjs/common';
 import { EditarEventoUseCase } from './editar-evento.use-case';
 import { EventoEntity } from '@domain/entities/evento.entity';
 import { EstadoEvento } from '@domain/enums/estado-evento.enum';
+import { RolNombre } from '@domain/enums/rol.enum';
 import { BitacoraRepositoryPort, EventoRepositoryPort } from '@application/ports/repositories.port';
 
 function crearEvento(precioBase: number | null = 500): EventoEntity {
@@ -21,7 +22,7 @@ function crearEvento(precioBase: number | null = 500): EventoEntity {
   );
 }
 
-const CONTEXTO = { ejecutadoPorId: 'admin-1', ipAddress: '203.0.113.7' };
+const CONTEXTO = { ejecutadoPorId: 'admin-1', rol: RolNombre.ADMIN, ipAddress: '203.0.113.7' };
 
 // V-28: editar el precio, vender y revertirlo no debe pasar inadvertido.
 describe('EditarEventoUseCase (bitacora del cambio de precio)', () => {
@@ -85,5 +86,50 @@ describe('EditarEventoUseCase (bitacora del cambio de precio)', () => {
       NotFoundException,
     );
     expect(bitacoraRepository.registrar).not.toHaveBeenCalled();
+  });
+});
+
+// S0: un creador solo edita sus propios eventos (el de crearEvento() es de 'admin-1').
+describe('EditarEventoUseCase (propiedad del evento)', () => {
+  let eventoRepository: jest.Mocked<EventoRepositoryPort>;
+  let bitacoraRepository: jest.Mocked<BitacoraRepositoryPort>;
+  let useCase: EditarEventoUseCase;
+
+  beforeEach(() => {
+    eventoRepository = {
+      findById: jest.fn().mockResolvedValue(crearEvento()),
+      findAll: jest.fn(),
+      create: jest.fn(),
+      update: jest.fn(async (evento: EventoEntity) => evento),
+    };
+    bitacoraRepository = { registrar: jest.fn().mockResolvedValue(undefined), findAll: jest.fn() };
+    useCase = new EditarEventoUseCase(eventoRepository, bitacoraRepository);
+  });
+
+  it('un creador edita su propio evento', async () => {
+    const contexto = { ejecutadoPorId: 'admin-1', rol: RolNombre.CREADOR, ipAddress: null };
+
+    const evento = await useCase.execute('evento-1', { nombre: 'Nuevo nombre' }, contexto);
+
+    expect(evento.nombre).toBe('Nuevo nombre');
+    expect(eventoRepository.update).toHaveBeenCalledTimes(1);
+  });
+
+  it('un creador recibe 403 en el evento de otro y no se escribe nada', async () => {
+    const contexto = { ejecutadoPorId: 'creador-b', rol: RolNombre.CREADOR, ipAddress: null };
+
+    await expect(useCase.execute('evento-1', { precioBase: 1 }, contexto)).rejects.toBeInstanceOf(
+      ForbiddenException,
+    );
+    expect(eventoRepository.update).not.toHaveBeenCalled();
+    expect(bitacoraRepository.registrar).not.toHaveBeenCalled();
+  });
+
+  it('un admin edita el evento de cualquiera', async () => {
+    const contexto = { ejecutadoPorId: 'otro-admin', rol: RolNombre.ADMIN, ipAddress: null };
+
+    await useCase.execute('evento-1', { nombre: 'Por admin' }, contexto);
+
+    expect(eventoRepository.update).toHaveBeenCalledTimes(1);
   });
 });

@@ -45,6 +45,9 @@ const ROLES_PERMISOS: Record<string, string[]> = {
   super_admin: PERMISOS.map((p) => p.nombre),
   admin: PERMISOS.map((p) => p.nombre),
   escaneador: ['escaneos.validar'],
+  // Organizador: los mismos permisos de taquilla y puerta, pero solo sobre sus propios eventos
+  // (la propiedad la aplica el backend, no esta tabla).
+  creador: ['eventos.gestionar', 'ventas.registrar', 'escaneos.validar'],
 };
 
 async function main(): Promise<void> {

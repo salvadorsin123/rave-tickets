@@ -50,6 +50,9 @@ class ConsultarEventosQueryDto {
 
 @ApiTags('eventos')
 @ApiBearerAuth()
+// Admin, o un creador sobre sus propios eventos: la propiedad la comprueban los casos de uso
+// (politica-propiedad.ts). Un escaneador no usa estas rutas (escanea con /escaneos).
+@Roles(RolNombre.ADMIN, RolNombre.CREADOR)
 @Controller('eventos')
 export class EventosController {
   constructor(
@@ -66,50 +69,62 @@ export class EventosController {
   ) {}
 
   @Get()
-  async listar(@Query() query: ConsultarEventosQueryDto): Promise<EventoEntity[]> {
-    return this.consultarEventosUseCase.execute({ estado: query.estado });
+  async listar(
+    @Query() query: ConsultarEventosQueryDto,
+    @CurrentUser() usuario: TokenPayload,
+  ): Promise<EventoEntity[]> {
+    return this.consultarEventosUseCase.execute({ estado: query.estado }, usuario);
   }
 
   @Get(':id')
-  async obtener(@Param('id', ParseUUIDPipe) id: string): Promise<EventoEntity> {
-    return this.consultarEventosUseCase.obtenerPorId(id);
+  async obtener(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() usuario: TokenPayload,
+  ): Promise<EventoEntity> {
+    return this.consultarEventosUseCase.obtenerPorId(id, usuario);
   }
 
   @Get(':id/logo')
-  async obtenerLogo(@Param('id', ParseUUIDPipe) id: string): Promise<StreamableFile> {
-    const { contenido, contentType } = await this.obtenerLogoEventoUseCase.execute(id);
+  async obtenerLogo(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() usuario: TokenPayload,
+  ): Promise<StreamableFile> {
+    const { contenido, contentType } = await this.obtenerLogoEventoUseCase.execute(id, usuario);
     return new StreamableFile(contenido, { type: contentType });
   }
 
   @Get(':id/fondo')
-  async obtenerFondo(@Param('id', ParseUUIDPipe) id: string): Promise<StreamableFile> {
-    const { contenido, contentType } = await this.obtenerFondoEventoUseCase.execute(id);
+  async obtenerFondo(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() usuario: TokenPayload,
+  ): Promise<StreamableFile> {
+    const { contenido, contentType } = await this.obtenerFondoEventoUseCase.execute(id, usuario);
     return new StreamableFile(contenido, { type: contentType });
   }
 
-  @Roles(RolNombre.ADMIN)
   @Get(':id/escaneadores')
-  async listarEscaneadores(@Param('id', ParseUUIDPipe) id: string): Promise<{ escaneadorIds: string[] }> {
-    return this.asignarEscaneadoresUseCase.listar(id);
+  async listarEscaneadores(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() usuario: TokenPayload,
+  ): Promise<{ escaneadorIds: string[] }> {
+    return this.asignarEscaneadoresUseCase.listar(id, usuario);
   }
 
   /** Reemplaza la lista de escaneadores que pueden validar boletos en este evento. */
-  @Roles(RolNombre.ADMIN)
   @Put(':id/escaneadores')
   async asignarEscaneadores(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: AsignarEscaneadoresDto,
+    @CurrentUser() usuario: TokenPayload,
   ): Promise<{ escaneadorIds: string[] }> {
-    return this.asignarEscaneadoresUseCase.execute(id, dto.escaneadorIds);
+    return this.asignarEscaneadoresUseCase.execute(id, dto.escaneadorIds, usuario);
   }
 
-  @Roles(RolNombre.ADMIN)
   @Post()
   async crear(@Body() dto: CrearEventoDto, @CurrentUser() usuario: TokenPayload): Promise<EventoEntity> {
     return this.crearEventoUseCase.execute(dto, usuario.sub);
   }
 
-  @Roles(RolNombre.ADMIN)
   @Post('logo')
   @UseInterceptors(FileInterceptor('file', { limits: { fileSize: 5 * 1024 * 1024 } }))
   async subirLogo(@UploadedFile() file?: Express.Multer.File): Promise<{ logoUrl: string }> {
@@ -117,7 +132,6 @@ export class EventosController {
     return { logoUrl };
   }
 
-  @Roles(RolNombre.ADMIN)
   @Post('fondo')
   @UseInterceptors(FileInterceptor('file', { limits: { fileSize: 5 * 1024 * 1024 } }))
   async subirFondo(@UploadedFile() file?: Express.Multer.File): Promise<{ imagenFondoUrl: string }> {
@@ -125,7 +139,6 @@ export class EventosController {
     return { imagenFondoUrl };
   }
 
-  @Roles(RolNombre.ADMIN)
   @Patch(':id')
   async editar(
     @Param('id', ParseUUIDPipe) id: string,
@@ -135,17 +148,19 @@ export class EventosController {
   ): Promise<EventoEntity> {
     return this.editarEventoUseCase.execute(id, dto, {
       ejecutadoPorId: usuario.sub,
+      rol: usuario.rol,
       ipAddress: req.ip ?? null,
     });
   }
 
-  @Roles(RolNombre.ADMIN)
   @Patch(':id/cerrar')
-  async cerrar(@Param('id', ParseUUIDPipe) id: string): Promise<EventoEntity> {
-    return this.cerrarEventoUseCase.execute(id);
+  async cerrar(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() usuario: TokenPayload,
+  ): Promise<EventoEntity> {
+    return this.cerrarEventoUseCase.execute(id, usuario);
   }
 
-  @Roles(RolNombre.ADMIN)
   @Post(':id/duplicar-configuracion')
   // Sin esto, Nest responde 201 con body vacio; el cliente intenta parsear ese body como JSON
   // (solo el caso 204 se trata como "sin body" en apiClient) y lanza un error falso.
@@ -153,7 +168,8 @@ export class EventosController {
   async duplicarConfiguracion(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: DuplicarConfiguracionDto,
+    @CurrentUser() usuario: TokenPayload,
   ): Promise<void> {
-    await this.duplicarConfiguracionUseCase.execute(id, dto.eventoDestinoId);
+    await this.duplicarConfiguracionUseCase.execute(id, dto.eventoDestinoId, usuario);
   }
 }

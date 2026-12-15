@@ -1,6 +1,7 @@
 import { Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { EVENTO_REPOSITORY, EventoRepositoryPort } from '@application/ports/repositories.port';
 import { STORAGE_SERVICE, StorageServicePort } from '@application/ports/infrastructure.port';
+import { Actor, asegurarPropietario } from './politica-propiedad';
 
 const CONTENT_TYPE_POR_EXTENSION: Record<string, string> = {
   jpg: 'image/jpeg',
@@ -22,8 +23,11 @@ export class ObtenerLogoEventoUseCase {
     @Inject(STORAGE_SERVICE) private readonly storageService: StorageServicePort,
   ) {}
 
-  async execute(eventoId: string): Promise<LogoEventoDescargable> {
+  async execute(eventoId: string, actor: Actor): Promise<LogoEventoDescargable> {
     const evento = await this.eventoRepository.findById(eventoId);
+    if (evento) {
+      asegurarPropietario(evento, actor);
+    }
     if (!evento?.logoUrl) {
       throw new NotFoundException('El evento no tiene logo configurado');
     }

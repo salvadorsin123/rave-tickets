@@ -361,7 +361,7 @@ describe('RegistrarVentaUseCase', () => {
       expect(bitacoraRepository.registrar).toHaveBeenCalledTimes(1);
     });
 
-    it('solo un admin o super_admin puede emitir cortesias', async () => {
+    it('un escaneador no puede emitir cortesias', async () => {
       eventoRepository.findById.mockResolvedValue(crearEvento());
 
       await expect(useCase.execute(cortesia, 'esc-1', RolNombre.ESCANEADOR, IP)).rejects.toBeInstanceOf(
@@ -384,6 +384,52 @@ describe('RegistrarVentaUseCase', () => {
       expect(bitacoraRepository.registrar).toHaveBeenCalledWith(
         expect.objectContaining({ accion: 'VENTA_MONTO_CERO', entidadId: 'venta-1', ipAddress: IP }),
       );
+    });
+  });
+
+  // S0: taquilla del creador, solo en sus eventos (el de crearEvento() es de 'admin-1').
+  describe('propiedad del evento', () => {
+    const dto = { eventoId: 'evento-1', nombreComprador: 'Juan', cantidadPersonas: 1 };
+    const cortesia = { ...dto, esCortesia: true, motivoCortesia: 'Staff' };
+
+    it('un creador vende en su propio evento', async () => {
+      eventoRepository.findById.mockResolvedValue(crearEvento());
+
+      await useCase.execute(dto, 'admin-1', RolNombre.CREADOR, IP);
+
+      expect(datosGuardados()).toMatchObject({ registradoPorId: 'admin-1', montoTotal: 500 });
+    });
+
+    it('un creador emite cortesias de su propio evento', async () => {
+      eventoRepository.findById.mockResolvedValue(crearEvento());
+
+      await useCase.execute(cortesia, 'admin-1', RolNombre.CREADOR, IP);
+
+      expect(datosGuardados()).toMatchObject({ esCortesia: true, montoTotal: 0 });
+    });
+
+    it.each([
+      ['una venta', dto],
+      ['una cortesia', cortesia],
+    ])(
+      'un creador recibe 403 al registrar %s en el evento de otro y no se guarda nada',
+      async (_caso, datos) => {
+        eventoRepository.findById.mockResolvedValue(crearEvento());
+
+        await expect(useCase.execute(datos, 'creador-b', RolNombre.CREADOR, IP)).rejects.toBeInstanceOf(
+          ForbiddenException,
+        );
+        expect(ventaRepository.registrarConBoleto).not.toHaveBeenCalled();
+        expect(bitacoraRepository.registrar).not.toHaveBeenCalled();
+      },
+    );
+
+    it('un admin vende en el evento de cualquiera', async () => {
+      eventoRepository.findById.mockResolvedValue(crearEvento());
+
+      await useCase.execute(dto, 'otro-admin', RolNombre.ADMIN, IP);
+
+      expect(ventaRepository.registrarConBoleto).toHaveBeenCalledTimes(1);
     });
   });
 });

@@ -1,4 +1,4 @@
-import { IsEmail, IsEnum, IsString, MaxLength, MinLength, ValidateIf } from 'class-validator';
+import { IsEmail, IsIn, IsString, MaxLength, MinLength, ValidateIf } from 'class-validator';
 import { RolNombre } from '@domain/enums/rol.enum';
 import { EMAIL_ASCII, NormalizarEmail } from './email.transform';
 
@@ -46,8 +46,12 @@ export class EditarUsuarioDto {
   email?: string;
 }
 
+// El rol creador no se asigna desde aqui: llega con la aprobacion del creador (S1), y el
+// invariante del ultimo admin activo de CambiarRolUsuarioUseCase solo cuenta la baja a escaneador.
+const ROLES_ASIGNABLES = [RolNombre.SUPER_ADMIN, RolNombre.ADMIN, RolNombre.ESCANEADOR];
+
 export class CambiarRolDto {
-  @IsEnum(RolNombre)
+  @IsIn(ROLES_ASIGNABLES)
   rol!: RolNombre;
 }
 

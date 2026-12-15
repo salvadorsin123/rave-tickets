@@ -375,5 +375,44 @@ describe('ValidarEntradaUseCase', () => {
       expect(resultado.resultado).toBe(ResultadoEscaneo.VALIDO);
       expect(resultado.evento).toEqual({ id: EVENTO_ID, nombre: 'Evento de prueba' });
     });
+
+    // S0: el creador escanea en sus eventos sin asignacion (el de crearEvento() es de 'admin-1').
+    it('un creador valida en su propio evento sin estar asignado', async () => {
+      boletoRepository.findById.mockResolvedValue(crearBoleto());
+      boletoRepository.actualizarIngresoAtomico.mockResolvedValue(true);
+
+      const resultado = await useCase.execute(
+        { eventoId: EVENTO_ID, uuid: 'boleto-1', token: TOKEN_PLANO, personasIngresan: 1 },
+        { ...CONTEXTO, escaneadorId: 'admin-1', rol: RolNombre.CREADOR },
+      );
+
+      expect(resultado.resultado).toBe(ResultadoEscaneo.VALIDO);
+      expect(eventoEscaneadorRepository.estaAsignado).not.toHaveBeenCalled();
+    });
+
+    it('un creador recibe 403 en el evento de otro aunque estuviera asignado, sin tocar el boleto', async () => {
+      boletoRepository.findById.mockResolvedValue(crearBoleto());
+
+      await expect(
+        useCase.execute(
+          { eventoId: EVENTO_ID, uuid: 'boleto-1', token: TOKEN_PLANO, personasIngresan: 1 },
+          { ...CONTEXTO, escaneadorId: 'creador-b', rol: RolNombre.CREADOR },
+        ),
+      ).rejects.toBeInstanceOf(ForbiddenException);
+      expect(boletoRepository.findById).not.toHaveBeenCalled();
+      expect(boletoRepository.actualizarIngresoAtomico).not.toHaveBeenCalled();
+      expect(escaneoRepository.create).not.toHaveBeenCalled();
+    });
+
+    it('un creador recibe 403 si el evento no existe', async () => {
+      eventoRepository.findById.mockResolvedValue(null);
+
+      await expect(
+        useCase.execute(
+          { eventoId: EVENTO_ID, uuid: 'boleto-1', token: TOKEN_PLANO, personasIngresan: 1 },
+          { ...CONTEXTO, escaneadorId: 'admin-1', rol: RolNombre.CREADOR },
+        ),
+      ).rejects.toBeInstanceOf(ForbiddenException);
+    });
   });
 });

@@ -8,6 +8,7 @@ import {
 } from '@application/ports/repositories.port';
 import { EditarEventoDto } from '@application/dtos/eventos.dto';
 import { EventoEntity } from '@domain/entities/evento.entity';
+import { asegurarPropietario } from './politica-propiedad';
 
 @Injectable()
 export class EditarEventoUseCase {
@@ -16,11 +17,16 @@ export class EditarEventoUseCase {
     @Inject(BITACORA_REPOSITORY) private readonly bitacoraRepository: BitacoraRepositoryPort,
   ) {}
 
-  async execute(eventoId: string, dto: EditarEventoDto, contexto: ContextoAccion): Promise<EventoEntity> {
+  async execute(
+    eventoId: string,
+    dto: EditarEventoDto,
+    contexto: ContextoAccion & { rol: string },
+  ): Promise<EventoEntity> {
     const evento = await this.eventoRepository.findById(eventoId);
     if (!evento) {
       throw new NotFoundException('Evento no encontrado');
     }
+    asegurarPropietario(evento, { sub: contexto.ejecutadoPorId, rol: contexto.rol });
     const precioAnterior = evento.precioBase;
 
     if (dto.nombre !== undefined) evento.nombre = dto.nombre;

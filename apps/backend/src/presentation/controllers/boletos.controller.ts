@@ -65,15 +65,25 @@ export class BoletosController {
     private readonly regenerarPdfBoletoUseCase: RegenerarPdfBoletoUseCase,
   ) {}
 
+  // Consultar, descargar y regenerar: tambien el creador, solo en sus eventos (propiedad en los
+  // casos de uso). Cancelar, reembolsar y bloquear siguen siendo solo de admin (clase).
+  @Roles(RolNombre.ADMIN, RolNombre.CREADOR)
   @Get()
-  async listar(@Query() query: ConsultarBoletosQueryDto): Promise<BoletoResponse[]> {
-    const boletos = await this.consultarBoletosUseCase.execute(query);
+  async listar(
+    @Query() query: ConsultarBoletosQueryDto,
+    @CurrentUser() usuario: TokenPayload,
+  ): Promise<BoletoResponse[]> {
+    const boletos = await this.consultarBoletosUseCase.execute(query, usuario);
     return boletos.map(aBoletoResponse);
   }
 
+  @Roles(RolNombre.ADMIN, RolNombre.CREADOR)
   @Get(':id/pdf')
-  async descargarPdf(@Param('id', ParseUUIDPipe) id: string): Promise<StreamableFile> {
-    const { contenido, nombreArchivo } = await this.obtenerPdfBoletoUseCase.execute(id);
+  async descargarPdf(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() usuario: TokenPayload,
+  ): Promise<StreamableFile> {
+    const { contenido, nombreArchivo } = await this.obtenerPdfBoletoUseCase.execute(id, usuario);
     return new StreamableFile(contenido, {
       type: 'application/pdf',
       disposition: `attachment; filename="${nombreArchivo}"`,
@@ -81,6 +91,7 @@ export class BoletosController {
   }
 
   /** Emite un token nuevo (el QR anterior deja de valer) y rehace el PDF del boleto. */
+  @Roles(RolNombre.ADMIN, RolNombre.CREADOR)
   @Post(':id/regenerar-pdf')
   @SinAuditoriaGenerica()
   async regenerarPdf(
@@ -88,7 +99,7 @@ export class BoletosController {
     @CurrentUser() usuario: TokenPayload,
     @Req() req: Request,
   ): Promise<BoletoResponse> {
-    const boleto = await this.regenerarPdfBoletoUseCase.execute(id, usuario.sub, req.ip ?? null);
+    const boleto = await this.regenerarPdfBoletoUseCase.execute(id, usuario, req.ip ?? null);
     return aBoletoResponse(boleto);
   }
 

@@ -1,4 +1,4 @@
-import { NotFoundException } from '@nestjs/common';
+import { ForbiddenException, NotFoundException } from '@nestjs/common';
 import { RegenerarPdfBoletoUseCase } from './regenerar-pdf-boleto.use-case';
 import { GenerarBoletoUseCase } from './generar-boleto.use-case';
 import { BoletoEntity } from '@domain/entities/boleto.entity';
@@ -6,6 +6,7 @@ import { EventoEntity } from '@domain/entities/evento.entity';
 import { VentaEntity } from '@domain/entities/venta.entity';
 import { EstadoBoleto } from '@domain/enums/estado-boleto.enum';
 import { EstadoEvento } from '@domain/enums/estado-evento.enum';
+import { RolNombre } from '@domain/enums/rol.enum';
 import { ReglaDeNegocioError } from '@domain/errors/regla-de-negocio.error';
 import { TokenValidacion } from '@domain/value-objects/token-validacion.vo';
 import {
@@ -18,6 +19,24 @@ import { StorageServicePort } from '@application/ports/infrastructure.port';
 
 const HASH_VIEJO = TokenValidacion.hashear('token-perdido');
 const IP = '203.0.113.7';
+const ADMIN = { sub: 'admin-1', rol: RolNombre.ADMIN };
+
+function eventoDe(creadoPorId: string): EventoEntity {
+  return new EventoEntity(
+    'evento-1',
+    'Rave',
+    null,
+    new Date(),
+    null,
+    null,
+    null,
+    EstadoEvento.ACTIVO,
+    500,
+    creadoPorId,
+    new Date(),
+    new Date(),
+  );
+}
 
 function crearBoleto(
   estado: EstadoBoleto = EstadoBoleto.PENDIENTE,
@@ -46,6 +65,7 @@ describe('RegenerarPdfBoletoUseCase (V-22)', () => {
   let ventaRepository: jest.Mocked<VentaRepositoryPort>;
   let bitacoraRepository: jest.Mocked<BitacoraRepositoryPort>;
   let generarBoletoUseCase: { execute: jest.Mock };
+  let eventoRepository: { findById: jest.Mock };
   let useCase: RegenerarPdfBoletoUseCase;
   // Simula la fila en BD: rotarToken cambia el hash y borra pdfUrl, findById la relee.
   let fila: BoletoEntity;
@@ -77,16 +97,42 @@ describe('RegenerarPdfBoletoUseCase (V-22)', () => {
         return boleto;
       }),
     };
+    eventoRepository = { findById: jest.fn().mockResolvedValue(eventoDe('creador-a')) };
     useCase = new RegenerarPdfBoletoUseCase(
       boletoRepository,
       ventaRepository,
       bitacoraRepository,
       generarBoletoUseCase as unknown as GenerarBoletoUseCase,
+      eventoRepository as unknown as EventoRepositoryPort,
     );
   });
 
+  describe('propiedad del evento (S0)', () => {
+    it('un creador regenera el PDF de un boleto de su evento', async () => {
+      const boleto = await useCase.execute('boleto-1', { sub: 'creador-a', rol: RolNombre.CREADOR }, IP);
+
+      expect(boleto.pdfUrl).toBe('boletos/RV2026-001.pdf');
+      expect(eventoRepository.findById).toHaveBeenCalledWith('evento-1');
+    });
+
+    it('un creador recibe 403 en un boleto de otro creador y el QR no se invalida', async () => {
+      await expect(
+        useCase.execute('boleto-1', { sub: 'creador-b', rol: RolNombre.CREADOR }, IP),
+      ).rejects.toBeInstanceOf(ForbiddenException);
+      expect(boletoRepository.rotarToken).not.toHaveBeenCalled();
+      expect(bitacoraRepository.registrar).not.toHaveBeenCalled();
+    });
+
+    it('un escaneador recibe 403 aunque el evento exista', async () => {
+      await expect(
+        useCase.execute('boleto-1', { sub: 'esc-1', rol: RolNombre.ESCANEADOR }, IP),
+      ).rejects.toBeInstanceOf(ForbiddenException);
+      expect(boletoRepository.rotarToken).not.toHaveBeenCalled();
+    });
+  });
+
   it('rota el token, rehace el PDF con el token nuevo y deja pdfUrl', async () => {
-    const boleto = await useCase.execute('boleto-1', 'admin-1', IP);
+    const boleto = await useCase.execute('boleto-1', ADMIN, IP);
 
     const [, nuevoHash] = boletoRepository.rotarToken.mock.calls[0];
     expect(nuevoHash).not.toBe(HASH_VIEJO);
@@ -115,7 +161,7 @@ describe('RegenerarPdfBoletoUseCase (V-22)', () => {
   it('tambien sirve para un boleto ya utilizado', async () => {
     fila = crearBoleto(EstadoBoleto.UTILIZADO);
 
-    await expect(useCase.execute('boleto-1', 'admin-1', IP)).resolves.toBeInstanceOf(BoletoEntity);
+    await expect(useCase.execute('boleto-1', ADMIN, IP)).resolves.toBeInstanceOf(BoletoEntity);
   });
 
   it.each([EstadoBoleto.CANCELADO, EstadoBoleto.REEMBOLSADO, EstadoBoleto.BLOQUEADO_POR_FRAUDE])(
@@ -123,7 +169,7 @@ describe('RegenerarPdfBoletoUseCase (V-22)', () => {
     async (estado) => {
       fila = crearBoleto(estado);
 
-      await expect(useCase.execute('boleto-1', 'admin-1', IP)).rejects.toBeInstanceOf(ReglaDeNegocioError);
+      await expect(useCase.execute('boleto-1', ADMIN, IP)).rejects.toBeInstanceOf(ReglaDeNegocioError);
       expect(boletoRepository.rotarToken).not.toHaveBeenCalled();
       expect(generarBoletoUseCase.execute).not.toHaveBeenCalled();
     },
@@ -132,14 +178,14 @@ describe('RegenerarPdfBoletoUseCase (V-22)', () => {
   it('rechaza con 409 si el boleto paso a terminal entre la lectura y la rotacion', async () => {
     boletoRepository.rotarToken.mockResolvedValue(false);
 
-    await expect(useCase.execute('boleto-1', 'admin-1', IP)).rejects.toBeInstanceOf(ReglaDeNegocioError);
+    await expect(useCase.execute('boleto-1', ADMIN, IP)).rejects.toBeInstanceOf(ReglaDeNegocioError);
     expect(generarBoletoUseCase.execute).not.toHaveBeenCalled();
   });
 
   it('404 si el boleto no existe', async () => {
     boletoRepository.findById.mockResolvedValue(null);
 
-    await expect(useCase.execute('boleto-1', 'admin-1', IP)).rejects.toBeInstanceOf(NotFoundException);
+    await expect(useCase.execute('boleto-1', ADMIN, IP)).rejects.toBeInstanceOf(NotFoundException);
   });
 
   // V-26: dos regeneraciones intercaladas. A rota el token y se queda subiendo su PDF; B rota
@@ -198,15 +244,16 @@ describe('RegenerarPdfBoletoUseCase (V-22)', () => {
       ventaRepository,
       bitacoraRepository,
       generarReal,
+      eventoRepository as unknown as EventoRepositoryPort,
     );
 
-    const regeneracionA = useCase.execute('boleto-1', 'admin-1', IP);
+    const regeneracionA = useCase.execute('boleto-1', ADMIN, IP);
     const resultadoA = regeneracionA.then(
       () => 'ok',
       (e: unknown) => e,
     );
     await subidaAEnCurso;
-    await useCase.execute('boleto-1', 'admin-1', IP);
+    await useCase.execute('boleto-1', ADMIN, IP);
     liberarSubidaA();
     const finA = await resultadoA;
 
@@ -223,7 +270,7 @@ describe('RegenerarPdfBoletoUseCase (V-22)', () => {
   it('si la subida vuelve a fallar, deja constancia en bitacora y propaga el error (se puede reintentar)', async () => {
     generarBoletoUseCase.execute.mockRejectedValue(new Error('bucket no existe'));
 
-    await expect(useCase.execute('boleto-1', 'admin-1', IP)).rejects.toThrow('bucket no existe');
+    await expect(useCase.execute('boleto-1', ADMIN, IP)).rejects.toThrow('bucket no existe');
     expect(fila.pdfUrl).toBeNull();
     expect(bitacoraRepository.registrar).toHaveBeenCalledWith(
       expect.objectContaining({ accion: 'BOLETO_PDF_FALLIDO', entidadId: 'boleto-1', ipAddress: IP }),
