@@ -53,8 +53,14 @@ export class BoletoPrismaRepository implements BoletoRepositoryPort {
     return this.toDomain(row);
   }
 
-  async asignarPdfUrl(boletoId: string, pdfUrl: string): Promise<void> {
-    await this.prisma.boleto.update({ where: { id: boletoId }, data: { pdfUrl } });
+  async asignarPdfUrl(boletoId: string, pdfUrl: string, tokenValidacionHash: string): Promise<boolean> {
+    // El hash va en el mismo UPDATE: si otra regeneracion roto el token mientras se subia este
+    // PDF, no se sobrescribe pdfUrl con un PDF cuyo QR ya no vale.
+    const resultado = await this.prisma.boleto.updateMany({
+      where: { id: boletoId, tokenValidacionHash },
+      data: { pdfUrl },
+    });
+    return resultado.count === 1;
   }
 
   async rotarToken(boletoId: string, nuevoTokenValidacionHash: string): Promise<boolean> {

@@ -15,6 +15,8 @@ import {
 } from '@application/ports/infrastructure.port';
 import { BoletoEntity } from '@domain/entities/boleto.entity';
 import { VentaEntity } from '@domain/entities/venta.entity';
+import { ReglaDeNegocioError } from '@domain/errors/regla-de-negocio.error';
+import { TokenValidacion } from '@domain/value-objects/token-validacion.vo';
 
 /**
  * UC-29: se ejecuta automaticamente al registrar una venta. El boleto (folio/UUID/token)
@@ -58,12 +60,21 @@ export class GenerarBoletoUseCase {
       qrPngBuffer: qrPng,
     });
 
+    // La clave lleva un prefijo del hash del token del QR: con una clave fija por folio, dos
+    // regeneraciones simultaneas se pisaban el objeto y la ultima subida ganaba aunque su
+    // token ya no fuera el vigente (V-26). Asi cada PDF queda en su propia clave.
+    const tokenValidacionHash = TokenValidacion.hashear(tokenPlano);
     const pdfUrl = await this.storageService.guardarArchivo(
-      `boletos/${boleto.folio}.pdf`,
+      `boletos/${boleto.folio}-${tokenValidacionHash.slice(0, 8)}.pdf`,
       pdfBuffer,
       'application/pdf',
     );
-    await this.boletoRepository.asignarPdfUrl(boleto.id, pdfUrl);
+    const asignado = await this.boletoRepository.asignarPdfUrl(boleto.id, pdfUrl, tokenValidacionHash);
+    if (!asignado) {
+      throw new ReglaDeNegocioError(
+        'Otra regeneracion simultanea emitio un token mas reciente; recargue la lista y descargue el PDF vigente',
+      );
+    }
     boleto.asignarPdfUrl(pdfUrl);
 
     return boleto;

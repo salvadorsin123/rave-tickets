@@ -122,7 +122,11 @@ export interface BoletoRepositoryPort {
   findByVentaId(ventaId: string): Promise<BoletoEntity | null>;
   findAll(filtro?: FiltroBoletos): Promise<BoletoEntity[]>;
   create(data: CrearBoletoData): Promise<BoletoEntity>;
-  asignarPdfUrl(boletoId: string, pdfUrl: string): Promise<void>;
+  /**
+   * Guarda pdfUrl solo si el boleto sigue con `tokenValidacionHash` (el del token cuyo QR va
+   * en ese PDF). Devuelve false si otra regeneracion ya roto el token: ese PDF no vale.
+   */
+  asignarPdfUrl(boletoId: string, pdfUrl: string, tokenValidacionHash: string): Promise<boolean>;
   /**
    * Sustituye el hash del token (el QR anterior deja de valer) y borra pdfUrl, en una sola
    * escritura y solo si el boleto no esta cancelado, reembolsado ni bloqueado. Devuelve

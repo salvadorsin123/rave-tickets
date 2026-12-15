@@ -16,7 +16,8 @@ import { TokenValidacion } from '@domain/value-objects/token-validacion.vo';
 /**
  * Rehace el PDF de un boleto cuyo PDF no se genero o se perdio. Solo se guarda el hash del
  * token, asi que el QR original no se puede reconstruir: se emite un token nuevo y el QR
- * anterior deja de valer.
+ * anterior deja de valer. Si dos regeneraciones se solapan, gana la ultima que roto el token;
+ * la otra no toca pdfUrl y responde 409 (ver GenerarBoletoUseCase, V-26).
  */
 @Injectable()
 export class RegenerarPdfBoletoUseCase {

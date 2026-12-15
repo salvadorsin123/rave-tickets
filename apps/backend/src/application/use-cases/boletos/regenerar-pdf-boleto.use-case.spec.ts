@@ -2,15 +2,19 @@ import { NotFoundException } from '@nestjs/common';
 import { RegenerarPdfBoletoUseCase } from './regenerar-pdf-boleto.use-case';
 import { GenerarBoletoUseCase } from './generar-boleto.use-case';
 import { BoletoEntity } from '@domain/entities/boleto.entity';
+import { EventoEntity } from '@domain/entities/evento.entity';
 import { VentaEntity } from '@domain/entities/venta.entity';
 import { EstadoBoleto } from '@domain/enums/estado-boleto.enum';
+import { EstadoEvento } from '@domain/enums/estado-evento.enum';
 import { ReglaDeNegocioError } from '@domain/errors/regla-de-negocio.error';
 import { TokenValidacion } from '@domain/value-objects/token-validacion.vo';
 import {
   BitacoraRepositoryPort,
   BoletoRepositoryPort,
+  EventoRepositoryPort,
   VentaRepositoryPort,
 } from '@application/ports/repositories.port';
+import { StorageServicePort } from '@application/ports/infrastructure.port';
 
 const HASH_VIEJO = TokenValidacion.hashear('token-perdido');
 
@@ -134,6 +138,84 @@ describe('RegenerarPdfBoletoUseCase (V-22)', () => {
     boletoRepository.findById.mockResolvedValue(null);
 
     await expect(useCase.execute('boleto-1', 'admin-1')).rejects.toBeInstanceOf(NotFoundException);
+  });
+
+  // V-26: dos regeneraciones intercaladas. A rota el token y se queda subiendo su PDF; B rota
+  // despues y termina primero; al final A termina de subir. Se usa el GenerarBoletoUseCase real
+  // con un storage en memoria: el PDF al que apunta pdfUrl debe llevar el token vigente.
+  it('con dos regeneraciones intercaladas, pdfUrl apunta al PDF del token vigente', async () => {
+    const bucket = new Map<string, Buffer>();
+    let liberarSubidaA!: () => void;
+    let subidaAIniciada!: () => void;
+    const subidaAEnCurso = new Promise<void>((r) => (subidaAIniciada = r));
+    const storage: jest.Mocked<StorageServicePort> = {
+      guardarArchivo: jest.fn<Promise<string>, [string, Buffer, string]>(async (ruta, contenido) => {
+        if (storage.guardarArchivo.mock.calls.length === 1) {
+          subidaAIniciada();
+          await new Promise<void>((r) => (liberarSubidaA = r));
+        }
+        bucket.set(ruta, contenido);
+        return ruta;
+      }),
+      obtenerArchivo: jest.fn(),
+    };
+    // Cada lectura es una copia, como una fila leida de la BD.
+    boletoRepository.findById.mockImplementation(async () =>
+      crearBoleto(fila.estado, fila.tokenValidacionHash, fila.pdfUrl),
+    );
+    // Contrato del puerto: solo asigna si el hash del boleto sigue siendo el indicado.
+    boletoRepository.asignarPdfUrl.mockImplementation(async (_id: string, pdfUrl: string, hash: string) => {
+      if (fila.tokenValidacionHash !== hash) return false;
+      fila = crearBoleto(fila.estado, fila.tokenValidacionHash, pdfUrl);
+      return true;
+    });
+    const evento = new EventoEntity(
+      'evento-1',
+      'Rave',
+      null,
+      new Date(),
+      null,
+      null,
+      null,
+      EstadoEvento.ACTIVO,
+      250,
+      'admin-1',
+      new Date(),
+      new Date(),
+    );
+    const generarReal = new GenerarBoletoUseCase(
+      { findById: jest.fn().mockResolvedValue(evento) } as unknown as EventoRepositoryPort,
+      boletoRepository,
+      // El "QR" y el "PDF" son el propio payload: asi se lee que token quedo en el bucket.
+      { generarPng: jest.fn(async (payload) => Buffer.from(JSON.stringify(payload))) },
+      { generarBoletoPdf: jest.fn(async (datos) => datos.qrPngBuffer) },
+      storage,
+    );
+    useCase = new RegenerarPdfBoletoUseCase(
+      boletoRepository,
+      ventaRepository,
+      bitacoraRepository,
+      generarReal,
+    );
+
+    const regeneracionA = useCase.execute('boleto-1', 'admin-1');
+    const resultadoA = regeneracionA.then(
+      () => 'ok',
+      (e: unknown) => e,
+    );
+    await subidaAEnCurso;
+    await useCase.execute('boleto-1', 'admin-1');
+    liberarSubidaA();
+    const finA = await resultadoA;
+
+    expect(fila.pdfUrl).not.toBeNull();
+    const { token } = JSON.parse(bucket.get(fila.pdfUrl as string)!.toString()) as { token: string };
+    expect(TokenValidacion.hashear(token)).toBe(fila.tokenValidacionHash);
+    // La regeneracion que perdio no reporta exito (409) ni deja BOLETO_PDF_REGENERADO.
+    expect(finA).toBeInstanceOf(ReglaDeNegocioError);
+    expect(
+      bitacoraRepository.registrar.mock.calls.filter(([e]) => e.accion === 'BOLETO_PDF_REGENERADO'),
+    ).toHaveLength(1);
   });
 
   it('si la subida vuelve a fallar, deja constancia en bitacora y propaga el error (se puede reintentar)', async () => {
