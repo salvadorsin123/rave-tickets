@@ -117,6 +117,10 @@ describe('eventos.dto: fecha solo ISO 8601 (V-33)', () => {
       '2027-01-15T22:00:00',
       '2027-13-01T00:00:00Z',
       '2027-01-15T25:00:00Z',
+      // Fuera del rango de negocio: en UTC el primero cae en el anio 10000 (500 en Prisma).
+      '9999-12-31T23:59:59-14:00',
+      '2101-01-01T00:00:00Z',
+      '1999-12-31T23:59:59Z',
     ])('rechaza fecha = %p con 400', async (fecha) => {
       await expect(validar(fecha)).rejects.toBeInstanceOf(BadRequestException);
     });

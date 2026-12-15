@@ -44,10 +44,18 @@ const VALOR_CRUDO = ({ obj, key }: TransformFnParams): unknown => obj[key];
 // signo, sin "T" o sin zona, que dependen de la hora del servidor).
 const FECHA_RFC3339 = /^(\d{4})-(\d{2})-(\d{2})T\d{2}:\d{2}(:\d{2}(\.\d{1,3})?)?(Z|[+-]\d{2}:\d{2})$/;
 
+// Rango de negocio del instante en UTC. Sin el, "9999-12-31T23:59:59-14:00" caia en el anio 10000,
+// que Prisma no puede guardar (500).
+const ANIO_MINIMO = 2000;
+const ANIO_MAXIMO = 2100;
+
 export function esFechaRfc3339(valor: unknown): boolean {
   if (typeof valor !== 'string') return false;
   const partes = FECHA_RFC3339.exec(valor);
-  if (!partes || Number.isNaN(Date.parse(valor))) return false;
+  const instante = Date.parse(valor);
+  if (!partes || Number.isNaN(instante)) return false;
+  const anioUtc = new Date(instante).getUTCFullYear();
+  if (anioUtc < ANIO_MINIMO || anioUtc > ANIO_MAXIMO) return false;
   // Date.parse corre el 30 de febrero al 2 de marzo: el dia tiene que existir en el calendario.
   const [anio, mes, dia] = [Number(partes[1]), Number(partes[2]), Number(partes[3])];
   const calendario = new Date(Date.UTC(anio, mes - 1, dia));
