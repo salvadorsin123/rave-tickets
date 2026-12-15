@@ -89,8 +89,7 @@ describe('ValidarSalidaUseCase', () => {
     ventaRepository = {
       findById: jest.fn(),
       findAll: jest.fn(),
-      create: jest.fn(),
-      countByYear: jest.fn(),
+      registrarConBoleto: jest.fn(),
     };
     escaneoRepository = {
       create: jest.fn(),

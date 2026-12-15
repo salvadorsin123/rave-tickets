@@ -141,6 +141,16 @@ model Boleto {
   @@map("Boleto")
 }
 
+// Ultimo numero de folio emitido por anio (RV<anio>-NNN). Se incrementa con un upsert
+// atomico dentro de la misma transaccion que crea la Venta y su Boleto, asi dos ventas
+// simultaneas no pueden obtener el mismo numero.
+model FolioContador {
+  anio   Int @id
+  ultimo Int
+
+  @@map("FolioContador")
+}
+
 model Escaneo {
   id                              String   @id @default(uuid()) @db.Uuid
   boletoId                        String   @db.Uuid

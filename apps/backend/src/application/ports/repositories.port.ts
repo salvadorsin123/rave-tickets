@@ -86,8 +86,15 @@ export interface FiltroVentas {
 export interface VentaRepositoryPort {
   findById(id: string): Promise<VentaEntity | null>;
   findAll(filtro?: FiltroVentas): Promise<VentaEntity[]>;
-  create(data: CrearVentaData): Promise<VentaEntity>;
-  countByYear(anio: number): Promise<number>;
+  /**
+   * Crea la venta y su boleto en una sola transaccion, con el siguiente folio del anio
+   * tomado de un contador atomico. Si algo falla no queda ni la venta ni el boleto, y dos
+   * ventas simultaneas nunca reciben el mismo folio. El boleto nace sin PDF.
+   */
+  registrarConBoleto(
+    data: CrearVentaData,
+    tokenValidacionHash: string,
+  ): Promise<{ venta: VentaEntity; boleto: BoletoEntity }>;
 }
 
 export interface CrearBoletoData {
