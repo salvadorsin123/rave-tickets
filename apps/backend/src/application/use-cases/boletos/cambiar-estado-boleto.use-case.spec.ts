@@ -4,11 +4,12 @@ import { ReembolsarBoletoUseCase } from './reembolsar-boleto.use-case';
 import { BloquearFraudeBoletoUseCase } from './bloquear-fraude-boleto.use-case';
 import { BoletoEntity } from '@domain/entities/boleto.entity';
 import { EstadoBoleto } from '@domain/enums/estado-boleto.enum';
+import { ReglaDeNegocioError } from '@domain/errors/regla-de-negocio.error';
 import { BitacoraRepositoryPort, BoletoRepositoryPort } from '@application/ports/repositories.port';
 
 // Cancelar, reembolsar y bloquear comparten el mismo riesgo: leen el boleto y escriben despues.
 // Si un escaneo cae en medio, la escritura no debe deshacer el ingreso ni aplicarse a ciegas.
-function crearBoleto(): BoletoEntity {
+function crearBoleto(estado: EstadoBoleto = EstadoBoleto.PARCIALMENTE_UTILIZADO): BoletoEntity {
   return new BoletoEntity(
     'boleto-1',
     'RV2026-001',
@@ -17,7 +18,7 @@ function crearBoleto(): BoletoEntity {
     'hash',
     2,
     1,
-    EstadoBoleto.PARCIALMENTE_UTILIZADO,
+    estado,
     null,
     new Date(),
     new Date(),
@@ -85,4 +86,22 @@ describe.each(CASOS)('%s (concurrencia con escaneos)', (_nombre, estadoNuevo, ej
     await expect(ejecutar(boletoRepository, bitacoraRepository)).rejects.toBeInstanceOf(ConflictException);
     expect(bitacoraRepository.registrar).not.toHaveBeenCalled();
   });
+
+  // V-24: ninguna de las tres acciones puede sobrescribir un estado terminal (antes, bloquear
+  // convertia un Cancelado o Reembolsado en BloqueadoPorFraude).
+  it.each([EstadoBoleto.CANCELADO, EstadoBoleto.REEMBOLSADO, EstadoBoleto.BLOQUEADO_POR_FRAUDE])(
+    'rechaza con ReglaDeNegocioError (409) un boleto %s y no cambia su estado',
+    async (estadoTerminal) => {
+      const boleto = crearBoleto(estadoTerminal);
+      boletoRepository.findById.mockResolvedValue(boleto);
+      boletoRepository.cambiarEstadoAtomico.mockResolvedValue(true);
+
+      await expect(ejecutar(boletoRepository, bitacoraRepository)).rejects.toBeInstanceOf(
+        ReglaDeNegocioError,
+      );
+      expect(boleto.estado).toBe(estadoTerminal);
+      expect(boletoRepository.cambiarEstadoAtomico).not.toHaveBeenCalled();
+      expect(bitacoraRepository.registrar).not.toHaveBeenCalled();
+    },
+  );
 });

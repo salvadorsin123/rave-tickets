@@ -77,6 +77,7 @@ export class BoletoEntity {
   }
 
   bloquearPorFraude(): void {
+    this.asegurarNoTerminal();
     this.estado = EstadoBoleto.BLOQUEADO_POR_FRAUDE;
     this.updatedAt = new Date();
   }

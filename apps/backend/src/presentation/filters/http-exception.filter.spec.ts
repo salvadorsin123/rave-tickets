@@ -57,6 +57,37 @@ describe('HttpExceptionFilter', () => {
     expect(status).toHaveBeenCalledWith(HttpStatus.CONFLICT);
   });
 
+  it.each([EstadoBoleto.CANCELADO, EstadoBoleto.REEMBOLSADO])(
+    'bloquear por fraude un boleto %s termina en 409 y no cambia su estado',
+    (estado) => {
+      const { host, status } = crearHost();
+      const boleto = new BoletoEntity(
+        'boleto-1',
+        'RV-2026-0001',
+        'venta-1',
+        'evento-1',
+        'hash',
+        1,
+        0,
+        estado,
+        null,
+        new Date(),
+        new Date(),
+      );
+
+      let error: unknown;
+      try {
+        boleto.bloquearPorFraude();
+      } catch (e) {
+        error = e;
+      }
+      filtro.catch(error, host);
+
+      expect(status).toHaveBeenCalledWith(HttpStatus.CONFLICT);
+      expect(boleto.estado).toBe(estado);
+    },
+  );
+
   it('mantiene el status de las HttpException de Nest', () => {
     const { host, status } = crearHost();
 
