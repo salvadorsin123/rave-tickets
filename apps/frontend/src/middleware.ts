@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { ACCESS_COOKIE, REFRESH_COOKIE } from '@/lib/auth-cookies';
+import { cabecerasSeguridad } from '@/lib/cabeceras-seguridad';
 import { decodeAccessToken } from '@/lib/jwt';
 import { RolNombre, esAdminOMas } from '@/types/enums';
 
@@ -12,6 +13,23 @@ function rutaHomeDe(rol: RolNombre): string {
 }
 
 export function middleware(request: NextRequest): NextResponse {
+  const nonce = btoa(crypto.randomUUID());
+  const cabeceras = cabecerasSeguridad(nonce, process.env.NODE_ENV === 'development');
+
+  // Next lee la CSP de las cabeceras de la PETICION para poner el nonce en sus propios
+  // <script>; en la respuesta va para que el navegador la aplique.
+  const requestHeaders = new Headers(request.headers);
+  requestHeaders.set('x-nonce', nonce);
+  requestHeaders.set('Content-Security-Policy', cabeceras['Content-Security-Policy']);
+
+  const respuesta = decidirRuta(request, () => NextResponse.next({ request: { headers: requestHeaders } }));
+  for (const [nombre, valor] of Object.entries(cabeceras)) {
+    respuesta.headers.set(nombre, valor);
+  }
+  return respuesta;
+}
+
+function decidirRuta(request: NextRequest, siguiente: () => NextResponse): NextResponse {
   const { pathname } = request.nextUrl;
   const accessToken = request.cookies.get(ACCESS_COOKIE)?.value;
   const refreshToken = request.cookies.get(REFRESH_COOKIE)?.value;
@@ -23,7 +41,7 @@ export function middleware(request: NextRequest): NextResponse {
     if (pathname === '/login' && autenticado && payload) {
       return NextResponse.redirect(new URL(rutaHomeDe(payload.rol), request.url));
     }
-    return NextResponse.next();
+    return siguiente();
   }
 
   if (!autenticado) {
@@ -49,10 +67,10 @@ export function middleware(request: NextRequest): NextResponse {
   }
 
   if (!esRutaAdmin && !esRutaEscaneador && pathname !== '/') {
-    return NextResponse.next();
+    return siguiente();
   }
 
-  return NextResponse.next();
+  return siguiente();
 }
 
 export const config = {
