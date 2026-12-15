@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { loginContraBackend } from '@/lib/backend-auth';
 import { ipCliente } from '@/lib/ip-cliente';
+import { rechazoPeticionMutante } from '@/lib/peticion-mismo-origen';
 import {
   ACCESS_COOKIE,
   ACCESS_TOKEN_MAX_AGE_SECONDS,
@@ -12,6 +13,13 @@ import {
 } from '@/lib/auth-cookies';
 
 export async function POST(request: NextRequest): Promise<NextResponse> {
+  // Sin esto, un <form enctype="text/plain"> de otro subdominio podia iniciar sesion con la
+  // cuenta del atacante (login CSRF). Ver peticion-mismo-origen.ts.
+  const rechazo = rechazoPeticionMutante(request.method, request.headers);
+  if (rechazo) {
+    return NextResponse.json({ message: rechazo.message }, { status: rechazo.status });
+  }
+
   let email: unknown;
   let password: unknown;
   try {

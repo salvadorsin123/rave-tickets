@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { refrescarAccessToken } from '@/lib/backend-auth';
 import { cabecerasIpCliente, ipCliente } from '@/lib/ip-cliente';
+import { rechazoPeticionMutante } from '@/lib/peticion-mismo-origen';
 import { ACCESS_COOKIE, ACCESS_TOKEN_MAX_AGE_SECONDS, cookieBaseOptions, REFRESH_COOKIE } from '@/lib/auth-cookies';
 
 function backendUrl(): string {
@@ -30,6 +31,16 @@ async function reenviar(
 }
 
 async function manejar(request: NextRequest, segments: string[]): Promise<NextResponse> {
+  // CSRF: las mutaciones solo desde el propio origen y con JSON o multipart (V-13).
+  const rechazo = rechazoPeticionMutante(request.method, request.headers);
+  if (rechazo) {
+    const error = rechazo.status === 403 ? 'Forbidden' : 'UnsupportedMediaType';
+    return NextResponse.json(
+      { statusCode: rechazo.status, message: rechazo.message, error },
+      { status: rechazo.status },
+    );
+  }
+
   const accessToken = request.cookies.get(ACCESS_COOKIE)?.value;
   const refreshToken = request.cookies.get(REFRESH_COOKIE)?.value;
   const tieneCuerpo = !['GET', 'HEAD', 'DELETE'].includes(request.method);
