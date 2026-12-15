@@ -70,6 +70,22 @@ describe.each([
   it.each([100000000, 1e20, 10.005])('rechaza %p con 400', async (precioBase) => {
     await expect(validarCuerpo(clase, { ...base, precioBase })).rejects.toBeInstanceOf(BadRequestException);
   });
+
+  // Con enableImplicitConversion, Number("") === Number(false) === 0: un precio vacio o
+  // false dejaba el evento gratis. Se valida el valor crudo del JSON, como en V-27.
+  it.each([0, 150, 99.5])('acepta el numero real %p', async (precioBase) => {
+    const dto = await validarCuerpo(clase, { ...base, precioBase });
+    expect(dto.precioBase).toBe(precioBase);
+  });
+
+  it('acepta null (sin precio)', async () => {
+    const dto = await validarCuerpo(clase, { ...base, precioBase: null });
+    expect(dto.precioBase).toBeNull();
+  });
+
+  it.each(['', '   ', false, true, '100', '0', [], {}])('rechaza %p con 400', async (precioBase) => {
+    await expect(validarCuerpo(clase, { ...base, precioBase })).rejects.toBeInstanceOf(BadRequestException);
+  });
 });
 
 // V-27: con enableImplicitConversion, Boolean("false") === true. Los booleanos deben validar

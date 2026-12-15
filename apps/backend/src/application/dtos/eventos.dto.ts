@@ -32,8 +32,8 @@ const MENSAJE_FONDO = 'imagenFondoUrl debe ser la clave devuelta por POST /event
 const MAX_REINGRESOS = 100;
 
 // Con enableImplicitConversion (main.ts), "false" llegaba como Boolean("false") === true y
-// dejaba el reingreso activo (V-27). Devolver el valor crudo del JSON hace que @IsBoolean
-// solo acepte true/false reales.
+// dejaba el reingreso activo (V-27); igual, Number("") y Number(false) daban un precio 0.
+// Devolver el valor crudo del JSON hace que @IsBoolean/@IsNumber solo acepten valores reales.
 const VALOR_CRUDO = ({ obj, key }: TransformFnParams): unknown => obj[key];
 
 export class CrearEventoDto {
@@ -69,7 +69,9 @@ export class CrearEventoDto {
   imagenFondoUrl?: string;
 
   // Decimal(10,2): fuera de rango o con mas de 2 decimales Postgres respondia 500.
+  // Valor crudo: con la conversion implicita, "" y false llegaban como 0 (evento gratis).
   @IsOptional()
+  @Transform(VALOR_CRUDO)
   @IsNumber({ maxDecimalPlaces: 2 })
   @Min(0)
   @Max(MONTO_MAXIMO)
@@ -123,7 +125,9 @@ export class EditarEventoDto {
   imagenFondoUrl?: string;
 
   // Decimal(10,2): fuera de rango o con mas de 2 decimales Postgres respondia 500.
+  // Valor crudo: con la conversion implicita, "" y false llegaban como 0 (evento gratis).
   @IsOptional()
+  @Transform(VALOR_CRUDO)
   @IsNumber({ maxDecimalPlaces: 2 })
   @Min(0)
   @Max(MONTO_MAXIMO)
