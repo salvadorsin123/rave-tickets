@@ -18,6 +18,8 @@ const COLOR_ENCABEZADO = '#222222';
 const COLOR_TEXTO_ENCABEZADO = '#ffffff';
 const COLOR_BORDE = '#dddddd';
 const COLOR_ZEBRA = '#f5f4f1';
+/** Prefijos que Excel/Sheets interpretan como formula al abrir el archivo (CSV injection). */
+const PREFIJO_FORMULA = /^[=+\-@\t\r]/;
 
 @Injectable()
 export class ReportFormatterService implements ReportFormatterPort {
@@ -26,7 +28,7 @@ export class ReportFormatterService implements ReportFormatterPort {
     const sheet = workbook.addWorksheet(nombreHoja);
     if (filas.length > 0) {
       sheet.columns = Object.keys(filas[0]).map((key) => ({ header: key, key }));
-      sheet.addRows(filas);
+      sheet.addRows(this.neutralizarFormulas(filas));
     }
     const buffer = await workbook.xlsx.writeBuffer();
     return Buffer.from(buffer);
@@ -37,7 +39,7 @@ export class ReportFormatterService implements ReportFormatterPort {
       return Buffer.from('');
     }
     const parser = new CsvParser({ fields: Object.keys(filas[0]) });
-    return Buffer.from(parser.parse(filas));
+    return Buffer.from(parser.parse(this.neutralizarFormulas(filas)));
   }
 
   async generarPdfTabla(filas: Record<string, unknown>[], titulo: string): Promise<Buffer> {
@@ -115,6 +117,22 @@ export class ReportFormatterService implements ReportFormatterPort {
 
       doc.end();
     });
+  }
+
+  /**
+   * Antepone un apostrofo a los textos que empiezan por = + - @ tab o CR para que la hoja de
+   * calculo los muestre como texto y no los ejecute (p. ej. un nombreComprador con =HYPERLINK).
+   * Solo toca strings: los numeros negativos siguen siendo numeros.
+   */
+  private neutralizarFormulas(filas: Record<string, unknown>[]): Record<string, unknown>[] {
+    return filas.map((fila) =>
+      Object.fromEntries(
+        Object.entries(fila).map(([clave, valor]) => [
+          clave,
+          typeof valor === 'string' && PREFIJO_FORMULA.test(valor) ? `'${valor}` : valor,
+        ]),
+      ),
+    );
   }
 
   private humanizarEncabezado(clave: string): string {
