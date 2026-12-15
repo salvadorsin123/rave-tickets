@@ -1,5 +1,25 @@
 import { Type } from 'class-transformer';
-import { IsArray, IsDate, IsNumber, IsOptional, IsString, IsUUID, Min, MinLength } from 'class-validator';
+import {
+  IsArray,
+  IsDate,
+  IsNumber,
+  IsOptional,
+  IsString,
+  IsUUID,
+  Matches,
+  Min,
+  MinLength,
+} from 'class-validator';
+
+// Solo las claves que generan los use-cases de subida (prefijo + randomUUID + extension de
+// validarImagenJpgPng). Con una clave libre, un admin podia apuntar el logo a cualquier
+// objeto del bucket (p. ej. boletos/<folio>.pdf, con el token en claro) y GET
+// /eventos/:id/logo se lo servia a cualquier rol, escaneador incluido.
+const UUID = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
+const CLAVE_LOGO = new RegExp(`^eventos-logos/${UUID}\\.(jpg|png)$`);
+const CLAVE_FONDO = new RegExp(`^eventos-fondos/${UUID}\\.(jpg|png)$`);
+const MENSAJE_LOGO = 'logoUrl debe ser la clave devuelta por POST /eventos/logo';
+const MENSAJE_FONDO = 'imagenFondoUrl debe ser la clave devuelta por POST /eventos/fondo';
 
 export class CrearEventoDto {
   @IsString()
@@ -20,10 +40,12 @@ export class CrearEventoDto {
 
   @IsOptional()
   @IsString()
+  @Matches(CLAVE_LOGO, { message: MENSAJE_LOGO })
   logoUrl?: string;
 
   @IsOptional()
   @IsString()
+  @Matches(CLAVE_FONDO, { message: MENSAJE_FONDO })
   imagenFondoUrl?: string;
 
   @IsOptional()
@@ -53,10 +75,12 @@ export class EditarEventoDto {
 
   @IsOptional()
   @IsString()
+  @Matches(CLAVE_LOGO, { message: MENSAJE_LOGO })
   logoUrl?: string;
 
   @IsOptional()
   @IsString()
+  @Matches(CLAVE_FONDO, { message: MENSAJE_FONDO })
   imagenFondoUrl?: string;
 
   @IsOptional()
