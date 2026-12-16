@@ -10,7 +10,9 @@ import {
   VENTA_REPOSITORY,
 } from '@application/ports/repositories.port';
 import { DASHBOARD_QUERY } from '@application/ports/dashboard.port';
+import { TRANSACCION } from '@application/ports/transaccion.port';
 import { PrismaService } from '@infrastructure/persistence/prisma/prisma.service';
+import { PrismaTransaccion } from '@infrastructure/persistence/prisma/prisma-transaccion';
 import { UsuarioPrismaRepository } from '@infrastructure/persistence/prisma/repositories/usuario.prisma.repository';
 import { EventoPrismaRepository } from '@infrastructure/persistence/prisma/repositories/evento.prisma.repository';
 import { EventoEscaneadorPrismaRepository } from '@infrastructure/persistence/prisma/repositories/evento-escaneador.prisma.repository';
@@ -35,6 +37,7 @@ import { DashboardPrismaRepository } from '@infrastructure/persistence/prisma/re
     { provide: CONFIGURACION_REPOSITORY, useClass: ConfiguracionPrismaRepository },
     { provide: BITACORA_REPOSITORY, useClass: BitacoraPrismaRepository },
     { provide: DASHBOARD_QUERY, useClass: DashboardPrismaRepository },
+    { provide: TRANSACCION, useClass: PrismaTransaccion },
   ],
   exports: [
     PrismaService,
@@ -47,6 +50,7 @@ import { DashboardPrismaRepository } from '@infrastructure/persistence/prisma/re
     CONFIGURACION_REPOSITORY,
     BITACORA_REPOSITORY,
     DASHBOARD_QUERY,
+    TRANSACCION,
   ],
 })
 export class PersistenceModule {}

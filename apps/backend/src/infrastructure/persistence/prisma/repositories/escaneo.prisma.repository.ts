@@ -8,14 +8,20 @@ import {
 import { EscaneoEntity } from '@domain/entities/escaneo.entity';
 import { ResultadoEscaneo } from '@domain/enums/resultado-escaneo.enum';
 import { TipoEscaneo } from '@domain/enums/tipo-escaneo.enum';
+import { clienteActual } from '../prisma-transaccion';
 import { PrismaService } from '../prisma.service';
 
 @Injectable()
 export class EscaneoPrismaRepository implements EscaneoRepositoryPort {
   constructor(private readonly prisma: PrismaService) {}
 
+  /** Cliente de la transaccion en curso (TransaccionPort), o el normal fuera de una. */
+  private db() {
+    return clienteActual(this.prisma);
+  }
+
   async create(data: CrearEscaneoData): Promise<EscaneoEntity> {
-    const row = await this.prisma.escaneo.create({
+    const row = await this.db().escaneo.create({
       data: {
         boletoId: data.boletoId,
         escaneadorId: data.escaneadorId,

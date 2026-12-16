@@ -3,14 +3,20 @@ import { Boleto as BoletoRow } from '@prisma/client';
 import { BoletoRepositoryPort, FiltroBoletos } from '@application/ports/repositories.port';
 import { BoletoEntity } from '@domain/entities/boleto.entity';
 import { ESTADOS_TERMINALES, EstadoBoleto } from '@domain/enums/estado-boleto.enum';
+import { clienteActual } from '../prisma-transaccion';
 import { PrismaService } from '../prisma.service';
 
 @Injectable()
 export class BoletoPrismaRepository implements BoletoRepositoryPort {
   constructor(private readonly prisma: PrismaService) {}
 
+  /** Cliente de la transaccion en curso (TransaccionPort), o el normal fuera de una. */
+  private db() {
+    return clienteActual(this.prisma);
+  }
+
   async findById(id: string): Promise<BoletoEntity | null> {
-    const row = await this.prisma.boleto.findUnique({ where: { id } });
+    const row = await this.db().boleto.findUnique({ where: { id } });
     return row ? this.toDomain(row) : null;
   }
 
@@ -79,7 +85,7 @@ export class BoletoPrismaRepository implements BoletoRepositoryPort {
     nuevoEstado: EstadoBoleto,
     salida?: { maxSalidas: number | null },
   ): Promise<boolean> {
-    const resultado = await this.prisma.boleto.updateMany({
+    const resultado = await this.db().boleto.updateMany({
       // Filtrar tambien por estado: sin esto, un escaneo que leyo el boleto antes de que lo
       // cancelaran aplicaba igual su CAS y lo dejaba en Utilizado, deshaciendo la cancelacion.
       where: {
