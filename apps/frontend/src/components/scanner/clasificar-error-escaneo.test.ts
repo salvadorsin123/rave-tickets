@@ -15,7 +15,7 @@ describe('clasificarErrorEscaneo', () => {
     expect(clasificarErrorEscaneo(new ApiError('Error', estado))).toBe('reintentar');
   });
 
-  it.each([403, 408, 429])('%i se reintenta: no dice nada del boleto', (estado) => {
+  it.each([403, 408, 409, 429])('%i se reintenta: no dice nada del boleto', (estado) => {
     expect(clasificarErrorEscaneo(new ApiError('Error', estado))).toBe('reintentar');
   });
 
