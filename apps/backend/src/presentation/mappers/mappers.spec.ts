@@ -21,6 +21,7 @@ import { aEscaneoResponse } from './escaneo.mapper';
 import { aEventoResponse } from './evento.mapper';
 import { aUsuarioResponse } from './usuario.mapper';
 import { aVentaResponse } from './venta.mapper';
+import { Dinero } from '@domain/value-objects/dinero.vo';
 
 const fecha = new Date('2027-01-15T22:00:00Z');
 
@@ -46,11 +47,11 @@ const venta = new VentaEntity(
   'Ana',
   null,
   2,
-  300,
+  Dinero.desdeDecimal(300),
   'admin-1',
   fecha,
-  150,
-  0,
+  Dinero.desdeDecimal(150),
+  Dinero.cero(),
   false,
   null,
 );
@@ -153,7 +154,13 @@ describe('mappers de respuesta (P-15)', () => {
   });
 
   it('venta, escaneo y bitacora: copian sus campos a un objeto plano', () => {
-    expect(aVentaResponse(venta)).toEqual({ ...venta });
+    // Los importes Dinero se responden como número en pesos, igual que antes de P-04.
+    expect(aVentaResponse(venta)).toEqual({
+      ...venta,
+      montoTotal: 300,
+      precioUnitarioAplicado: 150,
+      descuentoAplicado: 0,
+    });
     expect(aEscaneoResponse(escaneo)).toEqual({ ...escaneo });
     expect(aBitacoraResponse(registro)).toEqual({ ...registro });
   });
