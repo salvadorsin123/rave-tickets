@@ -1,4 +1,4 @@
-import { ConflictException, ForbiddenException } from '@nestjs/common';
+import { ArgumentsHost, ConflictException, ForbiddenException, HttpStatus, Logger } from '@nestjs/common';
 import { ValidarEntradaUseCase } from './validar-entrada.use-case';
 import { BoletoEntity } from '@domain/entities/boleto.entity';
 import { EventoEntity } from '@domain/entities/evento.entity';
@@ -17,6 +17,8 @@ import {
   UsuarioRepositoryPort,
   VentaRepositoryPort,
 } from '@application/ports/repositories.port';
+import { TransaccionPort } from '@application/ports/transaccion.port';
+import { HttpExceptionFilter } from '@presentation/filters/http-exception.filter';
 
 const TOKEN_PLANO = 'token-de-prueba';
 const TOKEN_HASH = TokenValidacion.hashear(TOKEN_PLANO);
@@ -68,7 +70,35 @@ const CONTEXTO = {
   deviceInfo: 'jest',
 };
 
+// Transaccion simulada: marca cuando se esta dentro de ejecutar() y propaga el rechazo de fn,
+// que es lo que hace que Prisma revierta la transaccion real.
+let dentroDeTransaccion = false;
+let llamadasEnTransaccion: string[] = [];
+function crearTransaccion(): jest.Mocked<TransaccionPort> {
+  return {
+    ejecutar: jest.fn(async <T>(fn: () => Promise<T>): Promise<T> => {
+      dentroDeTransaccion = true;
+      try {
+        return await fn();
+      } finally {
+        dentroDeTransaccion = false;
+      }
+    }),
+  } as unknown as jest.Mocked<TransaccionPort>;
+}
+
+// Status HTTP con el que el filtro global responderia a ese error.
+function statusTrasFiltro(error: unknown): number {
+  const status = jest.fn().mockReturnValue({ json: jest.fn() });
+  const host = {
+    switchToHttp: () => ({ getResponse: () => ({ status }), getRequest: () => ({ url: '/prueba' }) }),
+  } as unknown as ArgumentsHost;
+  new HttpExceptionFilter().catch(error, host);
+  return status.mock.calls[0][0] as number;
+}
+
 describe('ValidarEntradaUseCase', () => {
+  let transaccion: jest.Mocked<TransaccionPort>;
   let boletoRepository: jest.Mocked<BoletoRepositoryPort>;
   let ventaRepository: jest.Mocked<VentaRepositoryPort>;
   let escaneoRepository: jest.Mocked<EscaneoRepositoryPort>;
@@ -79,6 +109,8 @@ describe('ValidarEntradaUseCase', () => {
   let useCase: ValidarEntradaUseCase;
 
   beforeEach(() => {
+    transaccion = crearTransaccion();
+    llamadasEnTransaccion = [];
     boletoRepository = {
       findById: jest.fn(),
       findByVentaId: jest.fn(),
@@ -135,6 +167,7 @@ describe('ValidarEntradaUseCase', () => {
       usuarioRepository,
       eventoRepository,
       eventoEscaneadorRepository,
+      transaccion,
     );
   });
 
@@ -417,6 +450,71 @@ describe('ValidarEntradaUseCase', () => {
           { ...CONTEXTO, escaneadorId: 'admin-1', rol: RolNombre.CREADOR },
         ),
       ).rejects.toBeInstanceOf(ForbiddenException);
+    });
+  });
+  // P-03: el CAS y el INSERT del escaneo van en una sola transaccion; la bitacora, despues y
+  // best-effort.
+  describe('entrada atomica (TransaccionPort)', () => {
+    beforeEach(() => {
+      boletoRepository.findById.mockResolvedValue(crearBoleto());
+      ventaRepository.findById.mockResolvedValue(
+        new VentaEntity('venta-1', 'evento-1', 'Juan Perez', null, 2, null, 'admin-1', new Date()),
+      );
+    });
+
+    it('el CAS y el INSERT del escaneo corren dentro de la misma transaccion', async () => {
+      boletoRepository.actualizarIngresoAtomico.mockImplementation(async () => {
+        llamadasEnTransaccion.push(`cas:${dentroDeTransaccion}`);
+        return true;
+      });
+      escaneoRepository.create.mockImplementation(async () => {
+        llamadasEnTransaccion.push(`escaneo:${dentroDeTransaccion}`);
+        return {} as never;
+      });
+      bitacoraRepository.registrar.mockImplementation(async () => {
+        llamadasEnTransaccion.push(`bitacora:${dentroDeTransaccion}`);
+      });
+
+      const resultado = await useCase.execute(
+        { eventoId: EVENTO_ID, uuid: 'boleto-1', token: TOKEN_PLANO },
+        CONTEXTO,
+      );
+
+      expect(resultado.resultado).toBe(ResultadoEscaneo.VALIDO);
+      expect(transaccion.ejecutar).toHaveBeenCalledTimes(1);
+      expect(llamadasEnTransaccion).toEqual(['cas:true', 'escaneo:true', 'bitacora:false']);
+    });
+
+    it('si falla el INSERT del escaneo, el error sale de la transaccion (rollback del CAS) y termina en 500', async () => {
+      boletoRepository.actualizarIngresoAtomico.mockResolvedValue(true);
+      const fallo = new Error('insert Escaneo fallido');
+      escaneoRepository.create.mockRejectedValue(fallo);
+
+      const error = await useCase
+        .execute({ eventoId: EVENTO_ID, uuid: 'boleto-1', token: TOKEN_PLANO }, CONTEXTO)
+        .catch((e: unknown) => e);
+
+      expect(error).toBe(fallo);
+      // La transaccion recibio el rechazo: Prisma hace ROLLBACK y el ingreso no queda contado.
+      await expect(transaccion.ejecutar.mock.results[0].value).rejects.toBe(fallo);
+      expect(statusTrasFiltro(error)).toBe(HttpStatus.INTERNAL_SERVER_ERROR);
+      expect(bitacoraRepository.registrar).not.toHaveBeenCalled();
+    });
+
+    it('si falla la bitacora, la respuesta sigue siendo valida (el escaneo ya se guardo)', async () => {
+      boletoRepository.actualizarIngresoAtomico.mockResolvedValue(true);
+      bitacoraRepository.registrar.mockRejectedValue(new Error('bitacora caida'));
+      const logError = jest.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+
+      const resultado = await useCase.execute(
+        { eventoId: EVENTO_ID, uuid: 'boleto-1', token: TOKEN_PLANO },
+        CONTEXTO,
+      );
+
+      expect(resultado.resultado).toBe(ResultadoEscaneo.VALIDO);
+      expect(escaneoRepository.create).toHaveBeenCalledTimes(1);
+      expect(logError).toHaveBeenCalled();
+      logError.mockRestore();
     });
   });
 });

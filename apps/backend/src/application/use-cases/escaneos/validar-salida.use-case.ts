@@ -1,4 +1,4 @@
-import { ConflictException, Inject, Injectable, NotFoundException } from '@nestjs/common';
+import { ConflictException, Inject, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import {
   BITACORA_REPOSITORY,
   BitacoraRepositoryPort,
@@ -13,6 +13,7 @@ import {
   VENTA_REPOSITORY,
   VentaRepositoryPort,
 } from '@application/ports/repositories.port';
+import { TRANSACCION, TransaccionPort } from '@application/ports/transaccion.port';
 import { ResultadoValidacionDto, ValidarSalidaDto } from '@application/dtos/escaneos.dto';
 import { BoletoEntity } from '@domain/entities/boleto.entity';
 import { EventoEntity } from '@domain/entities/evento.entity';
@@ -35,6 +36,8 @@ const MAX_REINTENTOS_CONCURRENCIA = 3;
  */
 @Injectable()
 export class ValidarSalidaUseCase {
+  private readonly logger = new Logger(ValidarSalidaUseCase.name);
+
   constructor(
     @Inject(BOLETO_REPOSITORY) private readonly boletoRepository: BoletoRepositoryPort,
     @Inject(VENTA_REPOSITORY) private readonly ventaRepository: VentaRepositoryPort,
@@ -43,6 +46,7 @@ export class ValidarSalidaUseCase {
     @Inject(EVENTO_REPOSITORY) private readonly eventoRepository: EventoRepositoryPort,
     @Inject(EVENTO_ESCANEADOR_REPOSITORY)
     private readonly eventoEscaneadorRepository: EventoEscaneadorRepositoryPort,
+    @Inject(TRANSACCION) private readonly transaccion: TransaccionPort,
   ) {}
 
   async execute(dto: ValidarSalidaDto, contexto: ContextoEscaneo): Promise<ResultadoValidacionDto> {
@@ -128,11 +132,19 @@ export class ValidarSalidaUseCase {
     }
 
     const cantidadSalen = Math.min(dto.personasSalen ?? boleto.personasIngresadas, boleto.personasIngresadas);
-    const boletoActualizado = await this.registrarSalidaConReintentos(
-      boleto,
-      cantidadSalen,
-      evento.maxReingresos,
-    );
+    // CAS e INSERT del escaneo en una sola transaccion (P-03): si el insert falla se revierte la
+    // salida y la puerta recibe un error, en vez de liberar cupo sin registro.
+    const boletoActualizado = await this.transaccion.ejecutar(async () => {
+      const actualizado = await this.registrarSalidaConReintentos(
+        boleto,
+        cantidadSalen,
+        evento.maxReingresos,
+      );
+      if (actualizado) {
+        await this.crearEscaneo(actualizado.id, contexto, cantidadSalen, ResultadoEscaneo.SALIDA_VALIDA);
+      }
+      return actualizado;
+    });
     if (!boletoActualizado) {
       const recargado = await this.recargar(boleto.id);
       // Perdio la carrera: si fue contra una cancelacion/reembolso/bloqueo es fraude, no "sin ingresos".
@@ -150,12 +162,7 @@ export class ValidarSalidaUseCase {
       };
     }
 
-    await this.registrarEscaneo(
-      boletoActualizado.id,
-      contexto,
-      cantidadSalen,
-      ResultadoEscaneo.SALIDA_VALIDA,
-    );
+    await this.auditarEscaneo(boletoActualizado.id, contexto, ResultadoEscaneo.SALIDA_VALIDA);
 
     const venta = await this.ventaRepository.findById(boletoActualizado.ventaId);
     return {
@@ -237,6 +244,16 @@ export class ValidarSalidaUseCase {
     cantidad: number,
     resultado: ResultadoEscaneo,
   ): Promise<void> {
+    await this.crearEscaneo(boletoId, contexto, cantidad, resultado);
+    await this.auditarEscaneo(boletoId, contexto, resultado);
+  }
+
+  private async crearEscaneo(
+    boletoId: string,
+    contexto: ContextoEscaneo,
+    cantidad: number,
+    resultado: ResultadoEscaneo,
+  ): Promise<void> {
     await this.escaneoRepository.create({
       boletoId,
       escaneadorId: contexto.escaneadorId,
@@ -246,14 +263,30 @@ export class ValidarSalidaUseCase {
       ipAddress: contexto.ipAddress,
       deviceInfo: contexto.deviceInfo,
     });
-    await this.bitacoraRepository.registrar({
-      usuarioId: contexto.escaneadorId,
-      accion: `ESCANEO_SALIDA_${resultado.toUpperCase()}`,
-      entidadAfectada: 'Boleto',
-      entidadId: boletoId,
-      detalles: null,
-      ipAddress: contexto.ipAddress,
-    });
+  }
+
+  // Best-effort: el escaneo ya quedo guardado (es el registro que cuenta); si la bitacora falla
+  // se deja en el log en vez de responder 500 por una salida que si se conto.
+  private async auditarEscaneo(
+    boletoId: string,
+    contexto: ContextoEscaneo,
+    resultado: ResultadoEscaneo,
+  ): Promise<void> {
+    try {
+      await this.bitacoraRepository.registrar({
+        usuarioId: contexto.escaneadorId,
+        accion: `ESCANEO_SALIDA_${resultado.toUpperCase()}`,
+        entidadAfectada: 'Boleto',
+        entidadId: boletoId,
+        detalles: null,
+        ipAddress: contexto.ipAddress,
+      });
+    } catch (error) {
+      this.logger.error(
+        `No se pudo registrar en bitacora la salida ${resultado} del boleto ${boletoId}`,
+        error instanceof Error ? error.stack : undefined,
+      );
+    }
   }
 
   private async recargar(boletoId: string): Promise<BoletoEntity> {
