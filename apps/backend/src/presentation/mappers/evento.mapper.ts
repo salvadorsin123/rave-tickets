@@ -19,9 +19,6 @@ export interface EventoResponse {
   precioBase: number | null;
   permiteReingreso: boolean;
   maxReingresos: number | null;
-  creadoPorId: string;
-  createdAt: Date;
-  updatedAt: Date;
 }
 
 /** Lista explicita de campos: un campo nuevo de la entidad no se expone hasta agregarlo aqui. */
@@ -38,8 +35,5 @@ export function aEventoResponse(evento: EventoEntity): EventoResponse {
     precioBase: evento.precioBase,
     permiteReingreso: evento.permiteReingreso,
     maxReingresos: evento.maxReingresos,
-    creadoPorId: evento.creadoPorId,
-    createdAt: evento.createdAt,
-    updatedAt: evento.updatedAt,
   };
 }

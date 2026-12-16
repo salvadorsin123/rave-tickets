@@ -27,9 +27,6 @@ export interface EventoEntity {
   precioBase: number | null;
   permiteReingreso: boolean;
   maxReingresos: number | null;
-  creadoPorId: string;
-  createdAt: string;
-  updatedAt: string;
 }
 
 export interface VentaEntity {
@@ -39,7 +36,6 @@ export interface VentaEntity {
   email: string | null;
   cantidadPersonas: number;
   montoTotal: number | null;
-  registradoPorId: string;
   fechaCompra: string;
   precioUnitarioAplicado: number | null;
   descuentoAplicado: number;
@@ -73,8 +69,6 @@ export interface EscaneoEntity {
   resultado: ResultadoEscaneo;
   tipo: TipoEscaneo;
   fechaHora: string;
-  ipAddress: string | null;
-  deviceInfo: string | null;
 }
 
 export interface BitacoraAuditoriaEntity {

@@ -11,8 +11,6 @@ export interface EscaneoResponse {
   resultado: ResultadoEscaneo;
   tipo: TipoEscaneo;
   fechaHora: Date;
-  ipAddress: string | null;
-  deviceInfo: string | null;
 }
 
 /** Lista explicita de campos: un campo nuevo de la entidad no se expone hasta agregarlo aqui. */
@@ -25,7 +23,5 @@ export function aEscaneoResponse(escaneo: EscaneoEntity): EscaneoResponse {
     resultado: escaneo.resultado,
     tipo: escaneo.tipo,
     fechaHora: escaneo.fechaHora,
-    ipAddress: escaneo.ipAddress,
-    deviceInfo: escaneo.deviceInfo,
   };
 }

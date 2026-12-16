@@ -8,7 +8,6 @@ export interface VentaResponse {
   email: string | null;
   cantidadPersonas: number;
   montoTotal: number | null;
-  registradoPorId: string;
   fechaCompra: Date;
   precioUnitarioAplicado: number | null;
   descuentoAplicado: number;
@@ -25,7 +24,6 @@ export function aVentaResponse(venta: VentaEntity): VentaResponse {
     email: venta.email,
     cantidadPersonas: venta.cantidadPersonas,
     montoTotal: venta.montoTotal?.aNumero() ?? null,
-    registradoPorId: venta.registradoPorId,
     fechaCompra: venta.fechaCompra,
     precioUnitarioAplicado: venta.precioUnitarioAplicado?.aNumero() ?? null,
     descuentoAplicado: venta.descuentoAplicado.aNumero(),

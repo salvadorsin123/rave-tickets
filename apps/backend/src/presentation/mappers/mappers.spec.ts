@@ -23,6 +23,11 @@ import { aUsuarioResponse } from './usuario.mapper';
 import { aVentaResponse } from './venta.mapper';
 import { Dinero } from '@domain/value-objects/dinero.vo';
 
+/** Copia plana de un objeto sin las claves indicadas. */
+function sin(objeto: object, ...claves: string[]): Record<string, unknown> {
+  return Object.fromEntries(Object.entries(objeto).filter(([clave]) => !claves.includes(clave)));
+}
+
 const fecha = new Date('2027-01-15T22:00:00Z');
 
 const evento = new EventoEntity(
@@ -145,9 +150,6 @@ describe('mappers de respuesta (P-15)', () => {
         'precioBase',
         'permiteReingreso',
         'maxReingresos',
-        'creadoPorId',
-        'createdAt',
-        'updatedAt',
       ].sort(),
     );
     expect(aEventoResponse(evento)).toMatchObject({ precioBase: 150, maxReingresos: 2, fecha });
@@ -155,14 +157,23 @@ describe('mappers de respuesta (P-15)', () => {
 
   it('venta, escaneo y bitacora: copian sus campos a un objeto plano', () => {
     // Los importes Dinero se responden como número en pesos, igual que antes de P-04.
+    // registradoPorId (venta) e ipAddress/deviceInfo (escaneo) no se exponen: la UI no los usa.
     expect(aVentaResponse(venta)).toEqual({
-      ...venta,
+      ...sin(venta, 'registradoPorId'),
       montoTotal: 300,
       precioUnitarioAplicado: 150,
       descuentoAplicado: 0,
     });
-    expect(aEscaneoResponse(escaneo)).toEqual({ ...escaneo });
+    expect(aEscaneoResponse(escaneo)).toEqual(sin(escaneo, 'ipAddress', 'deviceInfo'));
     expect(aBitacoraResponse(registro)).toEqual({ ...registro });
+  });
+
+  it('no expone datos internos: creador y fechas del evento, quien registro la venta, IP del escaneo', () => {
+    expect(aEventoResponse(evento)).not.toHaveProperty('creadoPorId');
+    expect(aEventoResponse(evento)).not.toHaveProperty('createdAt');
+    expect(aVentaResponse(venta)).not.toHaveProperty('registradoPorId');
+    expect(aEscaneoResponse(escaneo)).not.toHaveProperty('ipAddress');
+    expect(aEscaneoResponse(escaneo)).not.toHaveProperty('deviceInfo');
   });
 
   it('ningun mapper devuelve la entidad (ni una instancia de su clase)', () => {
