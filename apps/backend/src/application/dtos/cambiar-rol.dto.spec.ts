@@ -1,9 +1,10 @@
 import 'reflect-metadata';
-import { BadRequestException, ValidationPipe } from '@nestjs/common';
+import { BadRequestException } from '@nestjs/common';
+import { crearValidationPipe } from '@presentation/configurar-app';
 import { CambiarRolDto } from './usuarios.dto';
 import { RolNombre } from '@domain/enums/rol.enum';
 
-const pipe = new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true });
+const pipe = crearValidationPipe();
 
 const validar = (rol: unknown): Promise<unknown> =>
   pipe.transform({ rol }, { type: 'body', metatype: CambiarRolDto });

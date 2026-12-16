@@ -1,16 +1,12 @@
 import 'reflect-metadata';
-import { BadRequestException, ValidationPipe } from '@nestjs/common';
+import { BadRequestException } from '@nestjs/common';
+import { crearValidationPipe } from '@presentation/configurar-app';
 import { LoginDto } from './auth.dto';
 import { CrearAdminDto, CrearEscaneadorDto, EditarUsuarioDto } from './usuarios.dto';
 import { RegistrarVentaDto } from './ventas.dto';
 
-// Mismas opciones que el ValidationPipe global de main.ts.
-const pipe = new ValidationPipe({
-  whitelist: true,
-  forbidNonWhitelisted: true,
-  transform: true,
-  transformOptions: { enableImplicitConversion: true },
-});
+// El mismo ValidationPipe global que usa main.ts (configurarApp).
+const pipe = crearValidationPipe();
 
 function validarCuerpo<T>(metatype: new () => T, cuerpo: object): Promise<T> {
   return pipe.transform(cuerpo, { type: 'body', metatype }) as Promise<T>;

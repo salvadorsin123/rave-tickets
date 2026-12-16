@@ -1,4 +1,4 @@
-import { INestApplication, ParseUUIDPipe, ValidationPipe } from '@nestjs/common';
+import { INestApplication, ParseUUIDPipe } from '@nestjs/common';
 import { ROUTE_ARGS_METADATA } from '@nestjs/common/constants';
 import { RouteParamtypes } from '@nestjs/common/enums/route-paramtypes.enum';
 import { Test } from '@nestjs/testing';
@@ -9,7 +9,7 @@ import { EventosController } from './eventos.controller';
 import { UsuariosController } from './usuarios.controller';
 import { VentasController } from './ventas.controller';
 import { AsignarEscaneadoresUseCase } from '@application/use-cases/eventos/asignar-escaneadores.use-case';
-import { HttpExceptionFilter } from '@presentation/filters/http-exception.filter';
+import { configurarApp } from '@presentation/configurar-app';
 
 // Un `:id` que no es UUID llegaba hasta Prisma y reventaba con 500 (V-18/V-20).
 // Barre la metadata de los controladores: si alguien agrega un @Param('id') sin
@@ -62,10 +62,7 @@ describe('@Param de id con ParseUUIDPipe', () => {
         .useMocker((token) => (token === AsignarEscaneadoresUseCase ? asignarEscaneadores : {}))
         .compile();
       app = moduleRef.createNestApplication();
-      app.useGlobalPipes(
-        new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true }),
-      );
-      app.useGlobalFilters(new HttpExceptionFilter());
+      configurarApp(app);
       await app.init();
     });
 

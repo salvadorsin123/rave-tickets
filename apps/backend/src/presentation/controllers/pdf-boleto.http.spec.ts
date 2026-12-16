@@ -1,4 +1,4 @@
-import { INestApplication, ValidationPipe } from '@nestjs/common';
+import { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import * as request from 'supertest';
 import { BoletosController } from './boletos.controller';
@@ -17,8 +17,8 @@ import { EventoEntity } from '@domain/entities/evento.entity';
 import { VentaEntity } from '@domain/entities/venta.entity';
 import { EstadoBoleto } from '@domain/enums/estado-boleto.enum';
 import { EstadoEvento } from '@domain/enums/estado-evento.enum';
-import { HttpExceptionFilter } from '@presentation/filters/http-exception.filter';
 import { Dinero } from '@domain/value-objects/dinero.vo';
+import { configurarApp } from '@presentation/configurar-app';
 
 // V-22: los casos de uso reales detras de los controladores, con repositorios y storage simulados.
 const EVENTO_ID = '0b6f0f8e-3c1a-4c55-9a43-3f7f2b9d6a10';
@@ -79,8 +79,7 @@ describe('PDF del boleto por HTTP (V-22)', () => {
       req.user = { sub: 'admin-1', rol: 'admin', tokenVersion: 0 };
       next();
     });
-    app.useGlobalPipes(new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true }));
-    app.useGlobalFilters(new HttpExceptionFilter());
+    configurarApp(app);
     await app.init();
   });
 

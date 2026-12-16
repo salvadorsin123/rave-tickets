@@ -1,8 +1,9 @@
 import 'reflect-metadata';
-import { BadRequestException, ValidationPipe } from '@nestjs/common';
+import { BadRequestException } from '@nestjs/common';
 import { plainToInstance } from 'class-transformer';
 import { validateSync } from 'class-validator';
 import { CrearEventoDto, EditarEventoDto } from './eventos.dto';
+import { crearValidationPipe } from '@presentation/configurar-app';
 
 const UUID = '3f2b8c1e-9a4d-4e6f-8b7a-1c2d3e4f5a6b';
 const BASE_CREAR = { nombre: 'Evento', fecha: '2027-01-15T22:00:00Z' };
@@ -77,14 +78,9 @@ describe('eventos.dto: control de reingreso (V-16)', () => {
 });
 
 // V-33: con @Type(() => Date), 0 y false llegaban como 1970-01-01 y true como 1970-01-01T00:00:00.001Z.
-// Mismas opciones que el ValidationPipe global de main.ts (con conversion implicita).
+// El mismo ValidationPipe global que usa main.ts (configurarApp).
 describe('eventos.dto: fecha solo ISO 8601 (V-33)', () => {
-  const pipe = new ValidationPipe({
-    whitelist: true,
-    forbidNonWhitelisted: true,
-    transform: true,
-    transformOptions: { enableImplicitConversion: true },
-  });
+  const pipe = crearValidationPipe();
 
   describe.each([
     ['CrearEventoDto', CrearEventoDto, { nombre: 'Evento' }],

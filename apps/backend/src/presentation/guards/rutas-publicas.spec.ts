@@ -1,4 +1,4 @@
-import { Controller, Get, INestApplication, Module, Type, ValidationPipe } from '@nestjs/common';
+import { Controller, Get, INestApplication, Module, Type } from '@nestjs/common';
 import { PATH_METADATA } from '@nestjs/common/constants';
 import { ModulesContainer, Reflector } from '@nestjs/core';
 import { JwtService } from '@nestjs/jwt';
@@ -9,7 +9,7 @@ import { USUARIO_REPOSITORY } from '@application/ports/repositories.port';
 import { UsuarioEntity } from '@domain/entities/usuario.entity';
 import { RolNombre } from '@domain/enums/rol.enum';
 import { PrismaService } from '@infrastructure/persistence/prisma/prisma.service';
-import { HttpExceptionFilter } from '@presentation/filters/http-exception.filter';
+import { configurarApp } from '@presentation/configurar-app';
 import { Publica, PUBLICA_KEY } from '@presentation/decorators/publica.decorator';
 import { ROLES_KEY } from '@presentation/decorators/roles.decorator';
 import {
@@ -127,8 +127,7 @@ describe('Autenticacion global: denegar por defecto salvo @Publica()', () => {
       .useValue(usuarioRepository)
       .compile();
     app = moduleRef.createNestApplication();
-    app.useGlobalPipes(new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true }));
-    app.useGlobalFilters(new HttpExceptionFilter());
+    configurarApp(app);
     await app.init();
   });
 
