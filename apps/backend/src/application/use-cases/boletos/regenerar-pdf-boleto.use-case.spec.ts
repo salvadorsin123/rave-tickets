@@ -15,6 +15,7 @@ import {
   VentaRepositoryPort,
 } from '@application/ports/repositories.port';
 import { StorageServicePort } from '@application/ports/infrastructure.port';
+import { Dinero } from '@domain/value-objects/dinero.vo';
 
 const HASH_VIEJO = TokenValidacion.hashear('token-perdido');
 const IP = '203.0.113.7';
@@ -39,7 +40,16 @@ function crearBoleto(
   );
 }
 
-const venta = new VentaEntity('venta-1', 'evento-1', 'Juan Perez', null, 2, 500, 'admin-1', new Date());
+const venta = new VentaEntity(
+  'venta-1',
+  'evento-1',
+  'Juan Perez',
+  null,
+  2,
+  Dinero.desdeDecimal(500),
+  'admin-1',
+  new Date(),
+);
 
 describe('RegenerarPdfBoletoUseCase (V-22)', () => {
   let boletoRepository: jest.Mocked<BoletoRepositoryPort>;

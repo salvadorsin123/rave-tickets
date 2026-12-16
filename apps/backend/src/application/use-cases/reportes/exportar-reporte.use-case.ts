@@ -54,7 +54,7 @@ export class ExportarReporteUseCase {
           comprador: v.nombreComprador,
           email: v.email ?? '',
           personas: v.cantidadPersonas,
-          monto: v.montoTotal ?? 0,
+          monto: v.montoTotal?.aNumero() ?? 0,
           cortesia: v.esCortesia ? 'Si' : 'No',
           motivoCortesia: v.motivoCortesia ?? '',
           fechaCompra: v.fechaCompra.toISOString(),

@@ -13,6 +13,7 @@ import {
   VentaRepositoryPort,
 } from '@application/ports/repositories.port';
 import { StorageServicePort } from '@application/ports/infrastructure.port';
+import { Dinero } from '@domain/value-objects/dinero.vo';
 
 const CREADOR_A = { sub: 'creador-a', rol: RolNombre.CREADOR };
 const ADMIN = { sub: 'admin-1', rol: RolNombre.ADMIN };
@@ -93,7 +94,16 @@ describe('Boletos con propiedad del evento', () => {
   describe('ObtenerPdfBoletoUseCase', () => {
     let ventaRepository: jest.Mocked<VentaRepositoryPort>;
     const vendidaPor = (registradoPorId: string) =>
-      new VentaEntity('venta-1', 'evento-1', 'Juan', null, 2, 1000, registradoPorId, new Date());
+      new VentaEntity(
+        'venta-1',
+        'evento-1',
+        'Juan',
+        null,
+        2,
+        Dinero.desdeDecimal(1000),
+        registradoPorId,
+        new Date(),
+      );
     const crear = () =>
       new ObtenerPdfBoletoUseCase(boletoRepository, storage, eventoRepository, ventaRepository);
 

@@ -15,6 +15,7 @@ import {
   VentaRepositoryPort,
 } from '@application/ports/repositories.port';
 import { TokenValidacion } from '@domain/value-objects/token-validacion.vo';
+import { Dinero } from '@domain/value-objects/dinero.vo';
 
 // IP real del cliente (req.ip); antes estas filas de bitacora quedaban con ipAddress null (V-29).
 const IP = '203.0.113.7';
@@ -67,7 +68,7 @@ function ventaGuardada(data: CrearVentaData): VentaEntity {
     data.registradoPorId,
     new Date(),
     data.precioUnitarioAplicado,
-    0,
+    Dinero.cero(),
     data.esCortesia,
     data.motivoCortesia,
   );
@@ -161,8 +162,8 @@ describe('RegistrarVentaUseCase', () => {
       nombreComprador: 'Juan Perez',
       email: null,
       cantidadPersonas: 2,
-      montoTotal: 1000,
-      precioUnitarioAplicado: 500,
+      montoTotal: Dinero.desdeDecimal(1000),
+      precioUnitarioAplicado: Dinero.desdeDecimal(500),
       esCortesia: false,
       motivoCortesia: null,
       registradoPorId: 'admin-1',
@@ -179,7 +180,16 @@ describe('RegistrarVentaUseCase', () => {
 
   it('si falla el PDF, conserva la venta y devuelve el boleto con pdfPendiente (V-22)', async () => {
     eventoRepository.findById.mockResolvedValue(crearEvento());
-    const venta = new VentaEntity('venta-1', 'evento-1', 'Juan Perez', null, 2, 500, 'admin-1', new Date());
+    const venta = new VentaEntity(
+      'venta-1',
+      'evento-1',
+      'Juan Perez',
+      null,
+      2,
+      Dinero.desdeDecimal(500),
+      'admin-1',
+      new Date(),
+    );
     const boletoCreado = crearBoleto(null);
     ventaRepository.registrarConBoleto.mockResolvedValue({ venta, boleto: boletoCreado });
     generarBoletoUseCase.execute.mockRejectedValue(new Error('The specified bucket does not exist'));
@@ -207,7 +217,16 @@ describe('RegistrarVentaUseCase', () => {
 
   it('si falla el PDF y tambien la bitacora, igual responde con la venta', async () => {
     eventoRepository.findById.mockResolvedValue(crearEvento());
-    const venta = new VentaEntity('venta-1', 'evento-1', 'Juan Perez', null, 2, 500, 'admin-1', new Date());
+    const venta = new VentaEntity(
+      'venta-1',
+      'evento-1',
+      'Juan Perez',
+      null,
+      2,
+      Dinero.desdeDecimal(500),
+      'admin-1',
+      new Date(),
+    );
     ventaRepository.registrarConBoleto.mockResolvedValue({ venta, boleto: crearBoleto(null) });
     generarBoletoUseCase.execute.mockRejectedValue(new Error('storage caido'));
     bitacoraRepository.registrar.mockRejectedValue(new Error('bd caida'));
@@ -248,8 +267,11 @@ describe('RegistrarVentaUseCase', () => {
         IP,
       );
 
-      expect(datosGuardados()).toMatchObject({ montoTotal: 2500, precioUnitarioAplicado: 500 });
-      expect(venta.montoTotal).toBe(2500);
+      expect(datosGuardados()).toMatchObject({
+        montoTotal: Dinero.desdeDecimal(2500),
+        precioUnitarioAplicado: Dinero.desdeDecimal(500),
+      });
+      expect(venta.montoTotal).toEqual(Dinero.desdeDecimal(2500));
       expect(bitacoraRepository.registrar).not.toHaveBeenCalled();
     });
 
@@ -264,7 +286,7 @@ describe('RegistrarVentaUseCase', () => {
 
       await useCase.execute(dtoConMonto, 'admin-1', RolNombre.ADMIN, IP);
 
-      expect(datosGuardados().montoTotal).toBe(2500);
+      expect(datosGuardados().montoTotal).toEqual(Dinero.desdeDecimal(2500));
     });
 
     it('calcula en centavos enteros, sin errores de coma flotante (3 x 19.99 = 59.97)', async () => {
@@ -278,7 +300,8 @@ describe('RegistrarVentaUseCase', () => {
       );
 
       // En float, 19.99 * 3 = 59.970000000000006.
-      expect(datosGuardados().montoTotal).toBe(59.97);
+      expect(datosGuardados().montoTotal.centavos).toBe(5997);
+      expect(datosGuardados().montoTotal.aDecimal()).toBe('59.97');
     });
 
     it('rechaza con ReglaDeNegocioError (409) un total que no cabe en Decimal(10,2)', async () => {
@@ -327,13 +350,13 @@ describe('RegistrarVentaUseCase', () => {
       const { venta } = await useCase.execute(cortesia, 'admin-1', RolNombre.ADMIN, IP);
 
       expect(datosGuardados()).toMatchObject({
-        montoTotal: 0,
-        precioUnitarioAplicado: 500,
+        montoTotal: Dinero.desdeDecimal(0),
+        precioUnitarioAplicado: Dinero.desdeDecimal(500),
         esCortesia: true,
         motivoCortesia: 'Prensa',
         registradoPorId: 'admin-1',
       });
-      expect(venta.montoTotal).toBe(0);
+      expect(venta.montoTotal).toEqual(Dinero.desdeDecimal(0));
       expect(bitacoraRepository.registrar).toHaveBeenCalledWith({
         usuarioId: 'admin-1',
         accion: 'VENTA_CORTESIA',
@@ -360,7 +383,7 @@ describe('RegistrarVentaUseCase', () => {
       await useCase.execute(cortesia, 'admin-1', RolNombre.SUPER_ADMIN, IP);
 
       expect(datosGuardados()).toMatchObject({
-        montoTotal: 0,
+        montoTotal: Dinero.desdeDecimal(0),
         precioUnitarioAplicado: null,
         esCortesia: true,
       });
@@ -386,7 +409,11 @@ describe('RegistrarVentaUseCase', () => {
         IP,
       );
 
-      expect(datosGuardados()).toMatchObject({ montoTotal: 0, precioUnitarioAplicado: 0, esCortesia: false });
+      expect(datosGuardados()).toMatchObject({
+        montoTotal: Dinero.desdeDecimal(0),
+        precioUnitarioAplicado: Dinero.desdeDecimal(0),
+        esCortesia: false,
+      });
       expect(bitacoraRepository.registrar).toHaveBeenCalledWith(
         expect.objectContaining({ accion: 'VENTA_MONTO_CERO', entidadId: 'venta-1', ipAddress: IP }),
       );
@@ -403,7 +430,10 @@ describe('RegistrarVentaUseCase', () => {
 
       await useCase.execute(dto, 'admin-1', RolNombre.CREADOR, IP);
 
-      expect(datosGuardados()).toMatchObject({ registradoPorId: 'admin-1', montoTotal: 500 });
+      expect(datosGuardados()).toMatchObject({
+        registradoPorId: 'admin-1',
+        montoTotal: Dinero.desdeDecimal(500),
+      });
     });
 
     it('un creador emite cortesias de su propio evento', async () => {
@@ -411,7 +441,7 @@ describe('RegistrarVentaUseCase', () => {
 
       await useCase.execute(cortesia, 'admin-1', RolNombre.CREADOR, IP);
 
-      expect(datosGuardados()).toMatchObject({ esCortesia: true, montoTotal: 0 });
+      expect(datosGuardados()).toMatchObject({ esCortesia: true, montoTotal: Dinero.desdeDecimal(0) });
     });
 
     it.each([

@@ -1,14 +1,15 @@
 import { Prisma } from '@prisma/client';
 import { VentaPrismaRepository } from './venta.prisma.repository';
 import { PrismaService } from '../prisma.service';
+import { Dinero } from '@domain/value-objects/dinero.vo';
 
 const datosVenta = {
   eventoId: 'evento-1',
   nombreComprador: 'Juan Perez',
   email: null,
   cantidadPersonas: 2,
-  montoTotal: 500,
-  precioUnitarioAplicado: 250,
+  montoTotal: Dinero.desdeDecimal(500),
+  precioUnitarioAplicado: Dinero.desdeDecimal(250),
   esCortesia: false,
   motivoCortesia: null,
   registradoPorId: 'admin-1',
@@ -94,16 +95,16 @@ describe('VentaPrismaRepository.registrarConBoleto (folio atomico)', () => {
 
     expect(tx.venta.create).toHaveBeenCalledWith({
       data: expect.objectContaining({
-        montoTotal: 500,
-        precioUnitarioAplicado: 250,
+        montoTotal: new Prisma.Decimal('500.00'),
+        precioUnitarioAplicado: new Prisma.Decimal('250.00'),
         esCortesia: false,
         motivoCortesia: null,
       }),
     });
     expect(venta).toMatchObject({
-      montoTotal: 500,
-      precioUnitarioAplicado: 250,
-      descuentoAplicado: 0,
+      montoTotal: Dinero.desdeDecimal(500),
+      precioUnitarioAplicado: Dinero.desdeDecimal(250),
+      descuentoAplicado: Dinero.cero(),
       esCortesia: false,
       motivoCortesia: null,
     });

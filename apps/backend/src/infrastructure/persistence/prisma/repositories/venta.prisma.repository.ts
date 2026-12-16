@@ -6,6 +6,7 @@ import { VentaEntity } from '@domain/entities/venta.entity';
 import { EstadoBoleto } from '@domain/enums/estado-boleto.enum';
 import { Folio } from '@domain/value-objects/folio.vo';
 import { anioEnZonaMx } from '@shared/zona-horaria.util';
+import { dineroADecimal, dineroDesdeDecimal, dineroDesdeDecimalONull } from '../dinero.mapper';
 import { PrismaService } from '../prisma.service';
 
 const PREFIJO_FOLIO = 'RV';
@@ -51,8 +52,9 @@ export class VentaPrismaRepository implements VentaRepositoryPort {
               nombreComprador: data.nombreComprador,
               email: data.email,
               cantidadPersonas: data.cantidadPersonas,
-              montoTotal: data.montoTotal,
-              precioUnitarioAplicado: data.precioUnitarioAplicado,
+              montoTotal: dineroADecimal(data.montoTotal),
+              precioUnitarioAplicado:
+                data.precioUnitarioAplicado === null ? null : dineroADecimal(data.precioUnitarioAplicado),
               esCortesia: data.esCortesia,
               motivoCortesia: data.motivoCortesia,
               registradoPorId: data.registradoPorId,
@@ -121,11 +123,11 @@ export class VentaPrismaRepository implements VentaRepositoryPort {
       row.nombreComprador,
       row.email,
       row.cantidadPersonas,
-      row.montoTotal ? Number(row.montoTotal) : null,
+      dineroDesdeDecimalONull(row.montoTotal),
       row.registradoPorId,
       row.fechaCompra,
-      row.precioUnitarioAplicado ? Number(row.precioUnitarioAplicado) : null,
-      Number(row.descuentoAplicado),
+      dineroDesdeDecimalONull(row.precioUnitarioAplicado),
+      dineroDesdeDecimal(row.descuentoAplicado),
       row.esCortesia,
       row.motivoCortesia,
     );

@@ -18,6 +18,7 @@ import { VentaEntity } from '@domain/entities/venta.entity';
 import { EstadoBoleto } from '@domain/enums/estado-boleto.enum';
 import { EstadoEvento } from '@domain/enums/estado-evento.enum';
 import { HttpExceptionFilter } from '@presentation/filters/http-exception.filter';
+import { Dinero } from '@domain/value-objects/dinero.vo';
 
 // V-22: los casos de uso reales detras de los controladores, con repositorios y storage simulados.
 const EVENTO_ID = '0b6f0f8e-3c1a-4c55-9a43-3f7f2b9d6a10';
@@ -41,7 +42,16 @@ function boleto(estado: EstadoBoleto): BoletoEntity {
 
 describe('PDF del boleto por HTTP (V-22)', () => {
   let app: INestApplication;
-  const venta = new VentaEntity('venta-1', EVENTO_ID, 'Juan Perez', null, 2, 500, 'admin-1', new Date());
+  const venta = new VentaEntity(
+    'venta-1',
+    EVENTO_ID,
+    'Juan Perez',
+    null,
+    2,
+    Dinero.desdeDecimal(500),
+    'admin-1',
+    new Date(),
+  );
   const eventoRepository = { findById: jest.fn() };
   const ventaRepository = { findById: jest.fn(), registrarConBoleto: jest.fn() };
   const boletoRepository = { findById: jest.fn(), rotarToken: jest.fn() };

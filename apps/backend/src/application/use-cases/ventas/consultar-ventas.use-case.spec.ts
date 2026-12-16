@@ -5,6 +5,7 @@ import { VentaEntity } from '@domain/entities/venta.entity';
 import { EstadoEvento } from '@domain/enums/estado-evento.enum';
 import { RolNombre } from '@domain/enums/rol.enum';
 import { EventoRepositoryPort, VentaRepositoryPort } from '@application/ports/repositories.port';
+import { Dinero } from '@domain/value-objects/dinero.vo';
 
 const CREADOR_A = { sub: 'creador-a', rol: RolNombre.CREADOR };
 const ADMIN = { sub: 'admin-1', rol: RolNombre.ADMIN };
@@ -28,7 +29,16 @@ function eventoDe(creadoPorId: string): EventoEntity {
 
 // S0: el creador solo ve las ventas de sus eventos.
 describe('ConsultarVentasUseCase (propiedad del evento)', () => {
-  const venta = new VentaEntity('venta-1', 'evento-1', 'Juan', null, 1, 500, 'admin-1', new Date());
+  const venta = new VentaEntity(
+    'venta-1',
+    'evento-1',
+    'Juan',
+    null,
+    1,
+    Dinero.desdeDecimal(500),
+    'admin-1',
+    new Date(),
+  );
   let ventaRepository: jest.Mocked<VentaRepositoryPort>;
   let eventoRepository: jest.Mocked<EventoRepositoryPort>;
   let useCase: ConsultarVentasUseCase;

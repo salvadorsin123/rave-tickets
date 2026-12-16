@@ -1,4 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
 import {
   ActividadReciente,
   DashboardQueryPort,
@@ -9,7 +10,18 @@ import {
 } from '@application/ports/dashboard.port';
 import { ESCANEO_REPOSITORY, EscaneoRepositoryPort } from '@application/ports/repositories.port';
 import { EstadoBoleto } from '@domain/enums/estado-boleto.enum';
+import { Dinero } from '@domain/value-objects/dinero.vo';
+import { dineroDesdeDecimal } from '../dinero.mapper';
 import { PrismaService } from '../prisma.service';
+
+type VentaConMonto = { eventoId: string; montoTotal: Prisma.Decimal | null };
+
+function sumarMontos(ventas: VentaConMonto[]): Dinero {
+  return ventas.reduce(
+    (total, venta) => (venta.montoTotal ? total.sumar(dineroDesdeDecimal(venta.montoTotal)) : total),
+    Dinero.cero(),
+  );
+}
 
 /**
  * Las agregaciones por dia/hora se calculan en memoria sobre el conjunto de
@@ -41,7 +53,8 @@ export class DashboardPrismaRepository implements DashboardQueryPort {
     ]);
 
     const ventasTotales = ventas.length;
-    const ingresosTotales = ventas.reduce((acc, v) => acc + (v.montoTotal ? Number(v.montoTotal) : 0), 0);
+    // Se suma en centavos (Dinero) y solo al final se pasa a pesos: sumar floats acumula error.
+    const ingresosTotales = sumarMontos(ventas).aNumero();
     const boletosVendidos = boletos.length;
     const asistentesEsperados = boletos.reduce((acc, b) => acc + b.personasCompradas, 0);
     const asistentesIngresados = boletos.reduce((acc, b) => acc + b.personasIngresadas, 0);
@@ -96,22 +109,22 @@ export class DashboardPrismaRepository implements DashboardQueryPort {
   }
 
   private calcularIngresosPorEvento(
-    ventas: { eventoId: string; montoTotal: unknown }[],
+    ventas: VentaConMonto[],
     eventos: { id: string; nombre: string }[],
   ): IngresoPorEvento[] {
-    const montosPorEvento = new Map<string, number>();
+    const ventasPorEvento = new Map<string, VentaConMonto[]>();
     for (const venta of ventas) {
-      const monto = venta.montoTotal ? Number(venta.montoTotal) : 0;
-      montosPorEvento.set(venta.eventoId, (montosPorEvento.get(venta.eventoId) ?? 0) + monto);
+      ventasPorEvento.set(venta.eventoId, [...(ventasPorEvento.get(venta.eventoId) ?? []), venta]);
     }
     return eventos
       .map((evento) => ({
         eventoId: evento.id,
         nombreEvento: evento.nombre,
-        total: montosPorEvento.get(evento.id) ?? 0,
+        total: sumarMontos(ventasPorEvento.get(evento.id) ?? []),
       }))
-      .filter((item) => item.total > 0)
-      .sort((a, b) => b.total - a.total);
+      .filter((item) => item.total.mayorQue(Dinero.cero()))
+      .sort((a, b) => b.total.compararCon(a.total))
+      .map((item) => ({ ...item, total: item.total.aNumero() }));
   }
 
   private agruparPorDia(fechas: Date[]): VentasPorPeriodo[] {

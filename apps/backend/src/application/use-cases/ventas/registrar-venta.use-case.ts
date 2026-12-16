@@ -12,6 +12,7 @@ import { GenerarBoletoUseCase } from '@application/use-cases/boletos/generar-bol
 import { BoletoEntity } from '@domain/entities/boleto.entity';
 import { VentaEntity } from '@domain/entities/venta.entity';
 import { RolNombre } from '@domain/enums/rol.enum';
+import { Dinero } from '@domain/value-objects/dinero.vo';
 import { TokenValidacion } from '@domain/value-objects/token-validacion.vo';
 import { asegurarPropietario } from '@application/use-cases/eventos/politica-propiedad';
 
@@ -58,7 +59,7 @@ export class RegistrarVentaUseCase {
 
     // El importe nunca viene del cliente: sale del precio vigente del evento (o es 0 en una
     // cortesia) y se guarda como snapshot junto con el precio unitario aplicado.
-    const montoTotal = esCortesia ? 0 : evento.calcularMontoVenta(dto.cantidadPersonas);
+    const montoTotal = esCortesia ? Dinero.cero() : evento.calcularMontoVenta(dto.cantidadPersonas);
 
     // Venta y boleto (con su folio) se crean en una sola transaccion: si algo falla no queda
     // una venta cobrada sin boleto. El PDF se genera despues del commit.
@@ -70,7 +71,7 @@ export class RegistrarVentaUseCase {
         email: dto.email ?? null,
         cantidadPersonas: dto.cantidadPersonas,
         montoTotal,
-        precioUnitarioAplicado: evento.precioBase,
+        precioUnitarioAplicado: evento.precioBase === null ? null : Dinero.desdeDecimal(evento.precioBase),
         esCortesia,
         motivoCortesia: esCortesia ? (dto.motivoCortesia ?? null) : null,
         registradoPorId,
@@ -81,7 +82,7 @@ export class RegistrarVentaUseCase {
     // Todo boleto emitido sin cobro queda en bitacora con quien lo emitio y por que. La venta
     // ya esta confirmada (y guarda esCortesia, motivo y registradoPorId): si la bitacora falla
     // no se responde 500, que empujaria a reintentar y duplicar la venta.
-    if (montoTotal === 0) {
+    if (montoTotal.esCero()) {
       await this.bitacoraRepository
         .registrar({
           usuarioId: registradoPorId,

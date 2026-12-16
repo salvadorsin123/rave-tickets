@@ -8,6 +8,7 @@ import { VentaEntity } from '@domain/entities/venta.entity';
 import { EstadoBoleto } from '@domain/enums/estado-boleto.enum';
 import { EstadoEvento } from '@domain/enums/estado-evento.enum';
 import { RolNombre } from '@domain/enums/rol.enum';
+import { Dinero } from '@domain/value-objects/dinero.vo';
 
 export const USUARIO_REPOSITORY = Symbol('USUARIO_REPOSITORY');
 export const EVENTO_REPOSITORY = Symbol('EVENTO_REPOSITORY');
@@ -96,8 +97,8 @@ export interface CrearVentaData {
   email: string | null;
   cantidadPersonas: number;
   /** Calculado en el servidor; 0 en cortesias. Junto con los tres siguientes es el snapshot financiero. */
-  montoTotal: number;
-  precioUnitarioAplicado: number | null;
+  montoTotal: Dinero;
+  precioUnitarioAplicado: Dinero | null;
   esCortesia: boolean;
   motivoCortesia: string | null;
   registradoPorId: string;
