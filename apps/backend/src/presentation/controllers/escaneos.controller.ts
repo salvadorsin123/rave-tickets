@@ -9,13 +9,13 @@ import { ValidarSalidaUseCase } from '@application/use-cases/escaneos/validar-sa
 import { HistorialPersonalUseCase } from '@application/use-cases/escaneos/historial-personal.use-case';
 import { ConsultarEscaneosUseCase } from '@application/use-cases/escaneos/consultar-escaneos.use-case';
 import { ConsultarMisEventosUseCase } from '@application/use-cases/escaneos/consultar-mis-eventos.use-case';
-import { EscaneoEntity } from '@domain/entities/escaneo.entity';
-import { EventoEntity } from '@domain/entities/evento.entity';
 import { RolNombre } from '@domain/enums/rol.enum';
 import { Roles } from '@presentation/decorators/roles.decorator';
 import { CurrentUser } from '@presentation/decorators/current-user.decorator';
 import { SinAuditoriaGenerica } from '@presentation/decorators/sin-auditoria-generica.decorator';
 import { TokenPayload } from '@application/ports/infrastructure.port';
+import { aEscaneoResponse, EscaneoResponse } from '@presentation/mappers/escaneo.mapper';
+import { aEventoResponse, EventoResponse } from '@presentation/mappers/evento.mapper';
 
 class ConsultarEscaneosQueryDto {
   @IsOptional()
@@ -83,19 +83,22 @@ export class EscaneosController {
   /** Eventos activos en los que el usuario puede escanear (selector de la pantalla de escaneo). */
   @Roles(RolNombre.ESCANEADOR, RolNombre.ADMIN, RolNombre.CREADOR)
   @Get('mis-eventos')
-  async misEventos(@CurrentUser() usuario: TokenPayload): Promise<EventoEntity[]> {
-    return this.consultarMisEventosUseCase.execute(usuario.sub, usuario.rol);
+  async misEventos(@CurrentUser() usuario: TokenPayload): Promise<EventoResponse[]> {
+    const eventos = await this.consultarMisEventosUseCase.execute(usuario.sub, usuario.rol);
+    return eventos.map(aEventoResponse);
   }
 
   @Roles(RolNombre.ESCANEADOR, RolNombre.ADMIN)
   @Get('mio')
-  async historialPropio(@CurrentUser() usuario: TokenPayload): Promise<EscaneoEntity[]> {
-    return this.historialPersonalUseCase.execute(usuario.sub);
+  async historialPropio(@CurrentUser() usuario: TokenPayload): Promise<EscaneoResponse[]> {
+    const escaneos = await this.historialPersonalUseCase.execute(usuario.sub);
+    return escaneos.map(aEscaneoResponse);
   }
 
   @Roles(RolNombre.ADMIN)
   @Get()
-  async listar(@Query() query: ConsultarEscaneosQueryDto): Promise<EscaneoEntity[]> {
-    return this.consultarEscaneosUseCase.execute({ eventoId: query.eventoId });
+  async listar(@Query() query: ConsultarEscaneosQueryDto): Promise<EscaneoResponse[]> {
+    const escaneos = await this.consultarEscaneosUseCase.execute({ eventoId: query.eventoId });
+    return escaneos.map(aEscaneoResponse);
   }
 }

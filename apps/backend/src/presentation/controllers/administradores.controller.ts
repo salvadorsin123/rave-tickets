@@ -25,30 +25,12 @@ import { DesactivarUsuarioUseCase } from '@application/use-cases/usuarios/desact
 import { ReactivarUsuarioUseCase } from '@application/use-cases/usuarios/reactivar-usuario.use-case';
 import { CambiarRolUsuarioUseCase } from '@application/use-cases/usuarios/cambiar-rol-usuario.use-case';
 import { RestablecerPasswordUseCase } from '@application/use-cases/usuarios/restablecer-password.use-case';
-import { UsuarioEntity } from '@domain/entities/usuario.entity';
 import { RolNombre } from '@domain/enums/rol.enum';
 import { TokenPayload } from '@application/ports/infrastructure.port';
 import { Roles } from '@presentation/decorators/roles.decorator';
 import { CurrentUser } from '@presentation/decorators/current-user.decorator';
 import { SinAuditoriaGenerica } from '@presentation/decorators/sin-auditoria-generica.decorator';
-
-interface UsuarioResponse {
-  id: string;
-  nombre: string;
-  email: string;
-  rol: RolNombre;
-  activo: boolean;
-}
-
-function aUsuarioResponse(usuario: UsuarioEntity): UsuarioResponse {
-  return {
-    id: usuario.id,
-    nombre: usuario.nombre,
-    email: usuario.email,
-    rol: usuario.rolNombre,
-    activo: usuario.activo,
-  };
-}
+import { aUsuarioResponse, UsuarioResponse } from '@presentation/mappers/usuario.mapper';
 
 @ApiTags('usuarios')
 @ApiBearerAuth()

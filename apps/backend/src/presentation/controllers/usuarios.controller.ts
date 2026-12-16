@@ -24,30 +24,13 @@ import { ReactivarUsuarioUseCase } from '@application/use-cases/usuarios/reactiv
 import { RestablecerPasswordUseCase } from '@application/use-cases/usuarios/restablecer-password.use-case';
 import { ListarEscaneadoresUseCase } from '@application/use-cases/usuarios/listar-escaneadores.use-case';
 import { ConsultarActividadEscaneadorUseCase } from '@application/use-cases/usuarios/consultar-actividad-escaneador.use-case';
-import { UsuarioEntity } from '@domain/entities/usuario.entity';
 import { RolNombre } from '@domain/enums/rol.enum';
 import { TokenPayload } from '@application/ports/infrastructure.port';
 import { Roles } from '@presentation/decorators/roles.decorator';
 import { CurrentUser } from '@presentation/decorators/current-user.decorator';
 import { SinAuditoriaGenerica } from '@presentation/decorators/sin-auditoria-generica.decorator';
-
-interface UsuarioResponse {
-  id: string;
-  nombre: string;
-  email: string;
-  rol: RolNombre;
-  activo: boolean;
-}
-
-function aUsuarioResponse(usuario: UsuarioEntity): UsuarioResponse {
-  return {
-    id: usuario.id,
-    nombre: usuario.nombre,
-    email: usuario.email,
-    rol: usuario.rolNombre,
-    activo: usuario.activo,
-  };
-}
+import { aUsuarioResponse, UsuarioResponse } from '@presentation/mappers/usuario.mapper';
+import { aEscaneoResponse, EscaneoResponse } from '@presentation/mappers/escaneo.mapper';
 
 @ApiTags('usuarios')
 @ApiBearerAuth()
@@ -139,7 +122,8 @@ export class UsuariosController {
   }
 
   @Get(':id/actividad')
-  async actividad(@Param('id', ParseUUIDPipe) id: string) {
-    return this.consultarActividadEscaneadorUseCase.execute(id);
+  async actividad(@Param('id', ParseUUIDPipe) id: string): Promise<EscaneoResponse[]> {
+    const escaneos = await this.consultarActividadEscaneadorUseCase.execute(id);
+    return escaneos.map(aEscaneoResponse);
   }
 }

@@ -3,9 +3,9 @@ import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import { IsDate, IsOptional, IsString, IsUUID } from 'class-validator';
 import { ConsultarBitacoraUseCase } from '@application/use-cases/auditoria/consultar-bitacora.use-case';
-import { BitacoraAuditoriaEntity } from '@domain/entities/bitacora-auditoria.entity';
 import { RolNombre } from '@domain/enums/rol.enum';
 import { Roles } from '@presentation/decorators/roles.decorator';
+import { aBitacoraResponse, BitacoraResponse } from '@presentation/mappers/bitacora.mapper';
 
 class ConsultarBitacoraQueryDto {
   @IsOptional()
@@ -39,7 +39,8 @@ export class AuditoriaController {
   constructor(private readonly consultarBitacoraUseCase: ConsultarBitacoraUseCase) {}
 
   @Get()
-  async listar(@Query() query: ConsultarBitacoraQueryDto): Promise<BitacoraAuditoriaEntity[]> {
-    return this.consultarBitacoraUseCase.execute(query);
+  async listar(@Query() query: ConsultarBitacoraQueryDto): Promise<BitacoraResponse[]> {
+    const registros = await this.consultarBitacoraUseCase.execute(query);
+    return registros.map(aBitacoraResponse);
   }
 }

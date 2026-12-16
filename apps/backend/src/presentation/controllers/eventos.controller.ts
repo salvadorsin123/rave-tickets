@@ -35,12 +35,12 @@ import { ObtenerLogoEventoUseCase } from '@application/use-cases/eventos/obtener
 import { SubirFondoEventoUseCase } from '@application/use-cases/eventos/subir-fondo-evento.use-case';
 import { ObtenerFondoEventoUseCase } from '@application/use-cases/eventos/obtener-fondo-evento.use-case';
 import { AsignarEscaneadoresUseCase } from '@application/use-cases/eventos/asignar-escaneadores.use-case';
-import { EventoEntity } from '@domain/entities/evento.entity';
 import { EstadoEvento } from '@domain/enums/estado-evento.enum';
 import { RolNombre } from '@domain/enums/rol.enum';
 import { Roles } from '@presentation/decorators/roles.decorator';
 import { CurrentUser } from '@presentation/decorators/current-user.decorator';
 import { TokenPayload } from '@application/ports/infrastructure.port';
+import { aEventoResponse, EventoResponse } from '@presentation/mappers/evento.mapper';
 
 class ConsultarEventosQueryDto {
   @IsOptional()
@@ -72,16 +72,17 @@ export class EventosController {
   async listar(
     @Query() query: ConsultarEventosQueryDto,
     @CurrentUser() usuario: TokenPayload,
-  ): Promise<EventoEntity[]> {
-    return this.consultarEventosUseCase.execute({ estado: query.estado }, usuario);
+  ): Promise<EventoResponse[]> {
+    const eventos = await this.consultarEventosUseCase.execute({ estado: query.estado }, usuario);
+    return eventos.map(aEventoResponse);
   }
 
   @Get(':id')
   async obtener(
     @Param('id', ParseUUIDPipe) id: string,
     @CurrentUser() usuario: TokenPayload,
-  ): Promise<EventoEntity> {
-    return this.consultarEventosUseCase.obtenerPorId(id, usuario);
+  ): Promise<EventoResponse> {
+    return aEventoResponse(await this.consultarEventosUseCase.obtenerPorId(id, usuario));
   }
 
   @Get(':id/logo')
@@ -121,8 +122,8 @@ export class EventosController {
   }
 
   @Post()
-  async crear(@Body() dto: CrearEventoDto, @CurrentUser() usuario: TokenPayload): Promise<EventoEntity> {
-    return this.crearEventoUseCase.execute(dto, usuario.sub);
+  async crear(@Body() dto: CrearEventoDto, @CurrentUser() usuario: TokenPayload): Promise<EventoResponse> {
+    return aEventoResponse(await this.crearEventoUseCase.execute(dto, usuario.sub));
   }
 
   @Post('logo')
@@ -145,20 +146,21 @@ export class EventosController {
     @Body() dto: EditarEventoDto,
     @CurrentUser() usuario: TokenPayload,
     @Req() req: Request,
-  ): Promise<EventoEntity> {
-    return this.editarEventoUseCase.execute(id, dto, {
+  ): Promise<EventoResponse> {
+    const evento = await this.editarEventoUseCase.execute(id, dto, {
       ejecutadoPorId: usuario.sub,
       rol: usuario.rol,
       ipAddress: req.ip ?? null,
     });
+    return aEventoResponse(evento);
   }
 
   @Patch(':id/cerrar')
   async cerrar(
     @Param('id', ParseUUIDPipe) id: string,
     @CurrentUser() usuario: TokenPayload,
-  ): Promise<EventoEntity> {
-    return this.cerrarEventoUseCase.execute(id, usuario);
+  ): Promise<EventoResponse> {
+    return aEventoResponse(await this.cerrarEventoUseCase.execute(id, usuario));
   }
 
   @Post(':id/duplicar-configuracion')

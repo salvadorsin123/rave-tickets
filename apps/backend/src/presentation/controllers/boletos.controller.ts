@@ -19,37 +19,12 @@ import { ReembolsarBoletoUseCase } from '@application/use-cases/boletos/reembols
 import { BloquearFraudeBoletoUseCase } from '@application/use-cases/boletos/bloquear-fraude-boleto.use-case';
 import { ObtenerPdfBoletoUseCase } from '@application/use-cases/boletos/obtener-pdf-boleto.use-case';
 import { RegenerarPdfBoletoUseCase } from '@application/use-cases/boletos/regenerar-pdf-boleto.use-case';
-import { BoletoEntity } from '@domain/entities/boleto.entity';
 import { RolNombre } from '@domain/enums/rol.enum';
 import { Roles } from '@presentation/decorators/roles.decorator';
 import { CurrentUser } from '@presentation/decorators/current-user.decorator';
 import { SinAuditoriaGenerica } from '@presentation/decorators/sin-auditoria-generica.decorator';
 import { TokenPayload } from '@application/ports/infrastructure.port';
-
-/** Respuesta publica de un boleto: sin tokenValidacionHash. Tambien la usa POST /ventas. */
-export interface BoletoResponse {
-  id: string;
-  folio: string;
-  ventaId: string;
-  eventoId: string;
-  personasCompradas: number;
-  personasIngresadas: number;
-  estado: string;
-  pdfUrl: string | null;
-}
-
-export function aBoletoResponse(boleto: BoletoEntity): BoletoResponse {
-  return {
-    id: boleto.id,
-    folio: boleto.folio,
-    ventaId: boleto.ventaId,
-    eventoId: boleto.eventoId,
-    personasCompradas: boleto.personasCompradas,
-    personasIngresadas: boleto.personasIngresadas,
-    estado: boleto.estado,
-    pdfUrl: boleto.pdfUrl,
-  };
-}
+import { aBoletoResponse, BoletoResponse } from '@presentation/mappers/boleto.mapper';
 
 @ApiTags('boletos')
 @ApiBearerAuth()
