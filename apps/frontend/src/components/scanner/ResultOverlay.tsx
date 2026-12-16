@@ -1,22 +1,9 @@
-import { ResultadoEscaneo } from '@/types/enums';
 import { ZONA_HORARIA_MX } from '@/lib/fecha-mexico';
 import type { ResultadoValidacionDto } from '@/types/models';
-
-const ESTILOS: Record<ResultadoEscaneo, { bg: string; titulo: string; icono: string }> = {
-  [ResultadoEscaneo.VALIDO]: { bg: 'bg-emerald-600 shadow-neon-green', titulo: 'ENTRADA VÁLIDA', icono: '✅' },
-  [ResultadoEscaneo.YA_UTILIZADO]: { bg: 'bg-amber-600 shadow-neon-red', titulo: 'YA FUE UTILIZADA', icono: '❌' },
-  [ResultadoEscaneo.INVALIDO]: { bg: 'bg-rose-600 shadow-neon-red', titulo: 'QR NO VÁLIDO', icono: '❌' },
-  [ResultadoEscaneo.FRAUDE]: { bg: 'bg-rose-800 shadow-neon-red', titulo: 'BLOQUEADO — POSIBLE FRAUDE', icono: '🚫' },
-  [ResultadoEscaneo.SALIDA_VALIDA]: { bg: 'bg-cyan-600 shadow-neon-green', titulo: 'SALIDA REGISTRADA', icono: '🚪' },
-  [ResultadoEscaneo.SIN_INGRESOS]: { bg: 'bg-amber-600 shadow-neon-red', titulo: 'NADIE DENTRO', icono: '⚠️' },
-  [ResultadoEscaneo.OTRO_EVENTO]: { bg: 'bg-orange-600 shadow-neon-red', titulo: 'BOLETO DE OTRO EVENTO', icono: '⛔' },
-  [ResultadoEscaneo.EVENTO_CERRADO]: { bg: 'bg-base-700 shadow-neon-red', titulo: 'EVENTO CERRADO', icono: '🔒' },
-  [ResultadoEscaneo.REINGRESO_NO_PERMITIDO]: { bg: 'bg-fuchsia-700 shadow-neon-red', titulo: 'SIN REINGRESO', icono: '🚷' },
-  [ResultadoEscaneo.LIMITE_REINGRESOS]: { bg: 'bg-fuchsia-800 shadow-neon-red', titulo: 'LÍMITE DE REINGRESOS', icono: '🚷' },
-};
+import { ESTILO_NO_VALIDADO, estiloDeResultado } from './estilos-resultado';
 
 export function ResultOverlay({ resultado }: { resultado: ResultadoValidacionDto }) {
-  const estilo = ESTILOS[resultado.resultado];
+  const estilo = estiloDeResultado(resultado.resultado);
 
   return (
     <div className={`fixed inset-0 z-50 flex flex-col items-center justify-center gap-4 p-6 text-center text-white ${estilo.bg}`}>
@@ -46,6 +33,20 @@ export function ResultOverlay({ resultado }: { resultado: ResultadoValidacionDto
       )}
 
       {!resultado.boleto && !resultado.primerIngreso && <p className="text-base opacity-90">{resultado.mensaje}</p>}
+    </div>
+  );
+}
+
+/** No hubo resultado del servidor (sin red, 5xx, 403...): ni verde ni rojo, solo reintentar. */
+export function NoValidadoOverlay({ mensaje }: { mensaje: string }) {
+  return (
+    <div
+      className={`fixed inset-0 z-50 flex flex-col items-center justify-center gap-4 p-6 text-center text-white ${ESTILO_NO_VALIDADO.bg}`}
+    >
+      <span className="text-6xl">{ESTILO_NO_VALIDADO.icono}</span>
+      <h1 className="text-2xl font-extrabold tracking-wide">{ESTILO_NO_VALIDADO.titulo}</h1>
+      <p className="text-base opacity-90">{mensaje}</p>
+      <p className="text-sm opacity-80">El boleto no se rechazó: vuelve a escanearlo.</p>
     </div>
   );
 }

@@ -1,10 +1,12 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import { useRouter } from 'next/navigation';
 import { Html5Qrcode, Html5QrcodeScannerState } from 'html5-qrcode';
 import { apiClient, ApiError } from '@/lib/api-client';
 import { Select } from '@/components/ui/Field';
-import { ResultOverlay } from './ResultOverlay';
+import { NoValidadoOverlay, ResultOverlay } from './ResultOverlay';
+import { clasificarErrorEscaneo } from './clasificar-error-escaneo';
 import { ResultadoEscaneo, TipoEscaneo } from '@/types/enums';
 import type { EventoEntity, ResultadoValidacionDto } from '@/types/models';
 
@@ -22,6 +24,7 @@ interface UltimoEscaneo {
 }
 
 export function ScannerView() {
+  const router = useRouter();
   const lectorRef = useRef<Html5Qrcode | null>(null);
   const bloqueadoRef = useRef(false);
   const modoRef = useRef<TipoEscaneo>(TipoEscaneo.ENTRADA);
@@ -32,6 +35,8 @@ export function ScannerView() {
   const [eventoId, setEventoId] = useState('');
   const [eventos, setEventos] = useState<EventoEntity[] | null>(null);
   const [resultado, setResultado] = useState<ResultadoValidacionDto | null>(null);
+  // Mensaje de "no se pudo validar": no es un resultado del boleto y no entra al historial.
+  const [noValidado, setNoValidado] = useState<string | null>(null);
   const [errorCamara, setErrorCamara] = useState<string | null>(null);
   const [ultimos, setUltimos] = useState<UltimoEscaneo[]>([]);
 
@@ -127,9 +132,31 @@ export function ScannerView() {
       const respuesta = await apiClient.post<ResultadoValidacionDto>(endpoint, payload);
       mostrarResultado(respuesta);
     } catch (error) {
+      // Solo un rechazo del contenido del QR es "QR NO VALIDO". Sin red, un 5xx o un 403 no
+      // dicen nada del boleto: rechazarlo dejaria fuera a quien pago (P-23).
+      const clasificacion = clasificarErrorEscaneo(error);
+      if (clasificacion === 'sesion') {
+        router.replace('/login?redirect=/escanear');
+        return;
+      }
+      if (clasificacion === 'reintentar') {
+        mostrarNoValidado(error instanceof ApiError ? error.message : 'Sin conexión con el servidor');
+        return;
+      }
       const mensaje = error instanceof ApiError ? error.message : 'Error al validar el boleto';
       mostrarResultado({ resultado: ResultadoEscaneo.INVALIDO, mensaje });
     }
+  }
+
+  function mostrarNoValidado(mensaje: string) {
+    setNoValidado(mensaje);
+    if (typeof navigator !== 'undefined' && navigator.vibrate) {
+      navigator.vibrate([60, 60, 60, 60, 60]);
+    }
+    setTimeout(() => {
+      setNoValidado(null);
+      bloqueadoRef.current = false;
+    }, MS_VOLVER_NO_VALIDO);
   }
 
   function mostrarResultado(dto: ResultadoValidacionDto) {
@@ -212,6 +239,7 @@ export function ScannerView() {
       )}
 
       {resultado && <ResultOverlay resultado={resultado} />}
+      {noValidado && <NoValidadoOverlay mensaje={noValidado} />}
     </div>
   );
 }
