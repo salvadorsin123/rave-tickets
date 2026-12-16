@@ -1,4 +1,3 @@
-import { Transform, TransformFnParams } from 'class-transformer';
 import { MONTO_MAXIMO } from '@domain/entities/evento.entity';
 import {
   IsArray,
@@ -32,13 +31,11 @@ const MENSAJE_FONDO = 'imagenFondoUrl debe ser la clave devuelta por POST /event
 // Tope de cordura para el limite de reingresos por boleto (V-16).
 const MAX_REINGRESOS = 100;
 
-// Con enableImplicitConversion (main.ts), "false" llegaba como Boolean("false") === true y
-// dejaba el reingreso activo (V-27); igual, Number("") y Number(false) daban un precio 0.
-// Devolver el valor crudo del JSON hace que @IsBoolean/@IsNumber solo acepten valores reales.
-const VALOR_CRUDO = ({ obj, key }: TransformFnParams): unknown => obj[key];
+// El body se valida tal como llega, sin conversion implicita (presentation/configurar-app.ts): "false"
+// no es true (V-27), y "" o false no son un precio 0 ni un maxReingresos 0 (P-08).
 
 // Con @Type(() => Date), 0 y false llegaban como new Date(0) (1970-01-01) y pasaban @IsDate (V-33).
-// Se valida el valor crudo como fecha RFC 3339 con zona obligatoria y los casos de uso lo convierten
+// Se valida el texto como fecha RFC 3339 con zona obligatoria y los casos de uso lo convierten
 // a Date. @IsISO8601 no basta: acepta formatos que new Date() no entiende ("2027-W01-1", "2027-015",
 // "20270115", fracciones de hora) y daba Invalid Date -> 500, y otros que interpreta mal (anios con
 // signo, sin "T" o sin zona, que dependen de la hora del servidor).
@@ -87,7 +84,6 @@ export class CrearEventoDto {
   descripcion?: string;
 
   /** RFC 3339 con zona (p. ej. "2027-01-15T22:00:00.000Z"); el caso de uso lo convierte a Date. */
-  @Transform(VALOR_CRUDO)
   @EsFechaRfc3339()
   fecha!: string;
 
@@ -109,16 +105,13 @@ export class CrearEventoDto {
   imagenFondoUrl?: string;
 
   // Decimal(10,2): fuera de rango o con mas de 2 decimales Postgres respondia 500.
-  // Valor crudo: con la conversion implicita, "" y false llegaban como 0 (evento gratis).
   @IsOptional()
-  @Transform(VALOR_CRUDO)
   @IsNumber({ maxDecimalPlaces: 2 })
   @Min(0)
   @Max(MONTO_MAXIMO)
   precioBase?: number;
 
   @IsOptional()
-  @Transform(VALOR_CRUDO)
   @IsBoolean()
   permiteReingreso?: boolean;
 
@@ -144,7 +137,6 @@ export class EditarEventoDto {
   descripcion?: string;
 
   @ValidateIf((_dto, valor) => valor !== undefined)
-  @Transform(VALOR_CRUDO)
   @EsFechaRfc3339()
   fecha?: string;
 
@@ -166,16 +158,13 @@ export class EditarEventoDto {
   imagenFondoUrl?: string;
 
   // Decimal(10,2): fuera de rango o con mas de 2 decimales Postgres respondia 500.
-  // Valor crudo: con la conversion implicita, "" y false llegaban como 0 (evento gratis).
   @IsOptional()
-  @Transform(VALOR_CRUDO)
   @IsNumber({ maxDecimalPlaces: 2 })
   @Min(0)
   @Max(MONTO_MAXIMO)
   precioBase?: number;
 
   @IsOptional()
-  @Transform(VALOR_CRUDO)
   @IsBoolean()
   permiteReingreso?: boolean;
 
